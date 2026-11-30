@@ -290,6 +290,19 @@ def test_doomed_in_check_and_fork_escape_not_false_sacrifice():
     assert is_sacrifice(b, b.parse_san("Qf3"))
 
 
+def test_counter_attack_queen_trade_not_sacrifice():
+    # Gukesh-Sindarov, WCh 2026 G6, 18.Nc5: unblocks Bd5xf3 on the queen but hits Qd7 too. After ...Bxf3 Nxd7 the
+    # bishop still hangs to gxf3, so it's a queen trade (at most the exchange goes back via ...Bxd1), not a sacrifice.
+    b = chess.Board("r5k1/pp1qp1bp/1nn3p1/3b4/3pNB2/P4Q2/1PP2PPP/2KR1B1R w - - 1 18")
+    assert not is_sacrifice(b, b.parse_san("Nc5"))
+    # ...but a piece given for a pawn through the same pattern still counts (Ba3 Bxa3 Rxb3: bishop for a pawn).
+    b = chess.Board("1rb1kbnr/3p3p/6p1/4p3/6p1/1P6/R2PPP1P/2B1KBNR b Kk - 0 13")
+    assert is_sacrifice(b, b.parse_san("Ba3"))
+    # The same game's 13...Rxf3 is a real exchange sacrifice.
+    b = chess.Board("r1bq2k1/pp2p1bp/1nn2rp1/3p4/8/2N1BNQ1/PPP2PPP/2KR1B1R b - - 1 13")
+    assert is_sacrifice(b, b.parse_san("Rxf3"))
+
+
 def test_chesscom_alignment_regressions():
     # Relative-pin pseudo-sacrifice (G15 ply 33 Nc5): d6 is pinned to Qc7 by Bf4 (dxc5 Bxc7), NOT a sacrifice.
     b = chess.Board("r2r2k1/p1q1ppbp/1nppb1p1/8/N3PB2/1P6/P1PQBPPP/3RR1K1 w - - 5 17")

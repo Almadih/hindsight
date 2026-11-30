@@ -279,6 +279,39 @@ def _can_escape_saving(board: chess.Board, from_sq: chess.Square, other_sq: ches
     return False
 
 
+def _material_diff(board: chess.Board, color: chess.Color) -> int:
+    """`color`'s material minus the opponent's, kings excluded."""
+    return sum(
+        (VALUE[p.piece_type] if p.color == color else -VALUE[p.piece_type])
+        for p in board.piece_map().values()
+        if p.piece_type != chess.KING
+    )
+
+
+def _qsearch(board: chess.Board, alpha: int, beta: int, depth: int) -> int:
+    """Capture-only negamax: material balance for the side to move once the pending captures settle."""
+    if board.is_checkmate():
+        return -1000
+    stand = _material_diff(board, board.turn)
+    if depth <= 0:
+        return stand
+    if stand >= beta:
+        return stand
+    alpha = max(alpha, stand)
+    captures = sorted(
+        (m for m in board.legal_moves if board.is_capture(m)),
+        key=lambda m: -(VALUE.get(board.piece_type_at(m.to_square), VALUE[chess.PAWN]) * 10 - VALUE[board.piece_type_at(m.from_square)]),
+    )
+    for m in captures:
+        board.push(m)
+        score = -_qsearch(board, -beta, -alpha, depth - 1)
+        board.pop()
+        if score >= beta:
+            return score
+        alpha = max(alpha, score)
+    return alpha
+
+
 def is_free_capture(board: chess.Board, move: chess.Move) -> bool:
     """Routine winning capture: undefended non-pawn piece, or capturing a Queen with a lesser piece."""
     target = board.piece_type_at(move.to_square)
@@ -376,6 +409,26 @@ def is_sacrifice(board: chess.Board, move: chess.Move) -> bool:
             if chess.between(reply.from_square, target_sq) & chess.BB_SQUARES[opp_cap.from_square]:
                 counter_trade = True
                 break
+        if not counter_trade:
+            # Counter-attack: `move` left a piece en prise but also attacked something of equal worth (e.g. a
+            # discovered attack on our queen answered by Nxd7 on theirs). A single counter-capture can look short
+            # of `full_loss` while the opponent's capturer still hangs on `sq`, so settle the remaining captures.
+            base = _material_diff(board, mover)
+            for reply in after_cap.legal_moves:
+                if reply.to_square == sq or not after_cap.is_capture(reply) or capture_gain(after_cap, reply) <= 0:
+                    continue
+                after_reply = after_cap.copy(stack=False)
+                after_reply.push(reply)
+                if not after_reply.attackers(mover, sq):
+                    continue
+                # When `reply` wins back a piece about as valuable as the stake (queen for queen), whatever still
+                # goes once the dust settles (e.g. the exchange via a zwischenzug) is a side effect, not the stake
+                # on `sq`, so only a full piece or more keeps it a sacrifice. Otherwise any net loss still counts.
+                like_for_like = VALUE.get(after_cap.piece_type_at(reply.to_square), VALUE[chess.PAWN]) >= VALUE[p.piece_type] - 1
+                settled_loss = base + _qsearch(after_reply, -1000, 1000, 6)
+                if settled_loss < (min(net_loss, VALUE[chess.KNIGHT]) if like_for_like else 1):
+                    counter_trade = True
+                    break
         if not counter_trade:
             return True
     return False
