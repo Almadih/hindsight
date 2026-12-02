@@ -108,5 +108,6 @@ Future<void> reportCoachNote(String gameHash, int ply, String reason) async {
   await _request('/api/report', body: {'game_hash': gameHash, 'ply': ply, 'reason': reason});
 }
 
-Future<AppConfig> fetchAppConfig({String platform = 'android'}) async =>
-    AppConfig.fromJson(await _request('/api/app-config?platform=${Uri.encodeQueryComponent(platform)}'));
+/// [version] feeds the server's anonymous daily active count by app version.
+Future<AppConfig> fetchAppConfig({String platform = 'android', String? version}) async => AppConfig.fromJson(await _request(
+    '/api/app-config?platform=${Uri.encodeQueryComponent(platform)}${version == null ? '' : '&v=${Uri.encodeQueryComponent(version)}'}'));

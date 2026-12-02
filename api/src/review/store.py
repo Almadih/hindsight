@@ -122,3 +122,15 @@ async def add_coach_report(db, game_hash: str, ply: int, reason: str, ip: str, n
         .run()
     )
     return result["meta"]["changes"] == 1
+
+
+async def count_app_check(db, day: str, platform: str, visitor: str, version: str | None) -> None:
+    """One row per (day, platform, visitor), so daily active users = rows per day. `visitor` is a salted hash, never an IP."""
+    await (
+        db.prepare(
+            "INSERT INTO app_checks (day, platform, visitor, version) VALUES (?1, ?2, ?3, ?4)"
+            " ON CONFLICT (day, platform, visitor) DO UPDATE SET version = COALESCE(excluded.version, version)"
+        )
+        .bind(day, platform, visitor, version)
+        .run()
+    )

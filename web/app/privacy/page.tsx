@@ -9,7 +9,7 @@ export const metadata = pageMeta(PATH, TITLE, DESCRIPTION);
 
 export default function PrivacyPolicy() {
   return (
-    <ArticleShell type="WebPage" path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-11-25" updated="November 25, 2026">
+    <ArticleShell type="WebPage" path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-02" updated="December 2, 2026">
       <section className={SECTION}>
         <h2 className={H2}>Overview</h2>
         <p className={P}>
@@ -54,6 +54,11 @@ export default function PrivacyPolicy() {
         <p className={P}>
           <strong>Analytics:</strong> The Android app contains <strong>no</strong> analytics, tracking, or advertising SDKs. The website uses a lightweight,
           self-hosted, cookieless page-view counter (<code className="text-fg">stats.almadih.dev</code>).
+        </p>
+        <p className={P}>
+          <strong>Active-user count (Android app):</strong> When the app checks for updates, our server counts it toward an anonymous daily total of active
+          devices, with the app version and platform. It stores a one-way hash of your IP address mixed with a secret and the date, never the IP itself; the
+          hash changes every day, so your visits can&rsquo;t be linked across days.
         </p>
         <p className={P}>
           <strong>Firebase Cloud Messaging (Google):</strong> Used on Android only to deliver broadcast announcements to devices that grant notification

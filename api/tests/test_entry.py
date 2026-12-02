@@ -274,12 +274,12 @@ def test_report_coach_validation_and_rate_limit():
 
 def test_app_config_defaults_and_cache_header():
     env = _env()
-    res = asyncio.run(entry.app_config(env=env))
+    res = asyncio.run(entry.app_config(_req(), env=env))
     assert res.status_code == 200
     assert res.headers["cache-control"] == "public, max-age=300"
     assert json.loads(res.body) == entry.DEFAULT_APP_CONFIG["android"]
 
-    ios_res = asyncio.run(entry.app_config(platform="ios", env=env))
+    ios_res = asyncio.run(entry.app_config(_req(), platform="ios", env=env))
     assert ios_res.status_code == 200
     assert ios_res.headers["cache-control"] == "public, max-age=300"
     assert json.loads(ios_res.body) == entry.DEFAULT_APP_CONFIG["ios"]
@@ -296,7 +296,7 @@ def test_app_config_kv_override_and_sanitization():
             "unknown_key": "ignored",
         }
     )
-    res = asyncio.run(entry.app_config(platform="android", env=env))
+    res = asyncio.run(entry.app_config(_req(), platform="android", env=env))
     body = json.loads(res.body)
     assert body == {
         "latest_version": "1.2.0",
@@ -311,11 +311,33 @@ def test_app_config_kv_override_and_sanitization():
 def test_app_config_malformed_and_non_dict_fail_open():
     env = _env()
     env.CACHE.data["app_config:android"] = "{not valid json"
-    res = asyncio.run(entry.app_config(platform="android", env=env))
+    res = asyncio.run(entry.app_config(_req(), platform="android", env=env))
     assert res.status_code == 200
     assert json.loads(res.body) == entry.DEFAULT_APP_CONFIG["android"]
 
     env.CACHE.data["app_config:ios"] = json.dumps(["not", "a", "dict"])
-    ios_res = asyncio.run(entry.app_config(platform="ios", env=env))
+    ios_res = asyncio.run(entry.app_config(_req(), platform="ios", env=env))
     assert ios_res.status_code == 200
     assert json.loads(ios_res.body) == entry.DEFAULT_APP_CONFIG["ios"]
+
+
+def test_app_config_counts_daily_visitors_without_storing_ips():
+    env = _env()
+    env.STATS_SALT = "s3cret"
+    rows = lambda: env.DB.conn.execute("SELECT platform, visitor, version FROM app_checks ORDER BY platform").fetchall()  # noqa: E731
+
+    asyncio.run(entry.app_config(_req("1.2.3.4"), env=env))
+    asyncio.run(entry.app_config(_req("1.2.3.4"), v="1.1.2", env=env))  # same device, same day: one row, version filled in
+    asyncio.run(entry.app_config(_req("1.2.3.4"), v="junk", env=env))  # a bad version neither errors nor erases the good one
+    asyncio.run(entry.app_config(_req("5.6.7.8"), platform="ios", env=env))
+    assert [(p, ver) for p, _, ver in rows()] == [("android", "1.1.2"), ("ios", None)]
+    assert all("1.2.3.4" not in vis and "5.6.7.8" not in vis for _, vis, _ in rows())
+
+    no_salt = _env()
+    asyncio.run(entry.app_config(_req(), env=no_salt))
+    assert no_salt.DB.conn.execute("SELECT COUNT(*) FROM app_checks").fetchone()[0] == 0
+
+    broken = _env()
+    broken.STATS_SALT = "s3cret"
+    broken.DB = None  # a D1 outage must not break the update check
+    assert asyncio.run(entry.app_config(_req(), env=broken)).status_code == 200

@@ -1,4 +1,6 @@
+import hashlib
 import json
+import re
 import time
 from typing import Literal
 
@@ -16,6 +18,7 @@ from review.store import (
     add_coach_report,
     allow_analysis,
     claim_ai_slot,
+    count_app_check,
     get_review,
     platform_of,
     player_reviews,
@@ -64,8 +67,26 @@ DEFAULT_APP_CONFIG: dict[str, dict[str, str | None]] = {
 }
 
 
+APP_VERSION = re.compile(r"\d{1,3}\.\d{1,3}\.\d{1,3}")
+
+
+async def _count_app_check(request: Request, platform: str, version: str | None, env) -> None:
+    """Anonymous daily active count. Fails open: counting must never break or block the update check."""
+    try:
+        salt = getattr(env, "STATS_SALT", None)
+        if not salt:  # unsalted IP hashes can be brute-forced, so no secret means no counting
+            return
+        day = time.strftime("%Y-%m-%d", time.gmtime())
+        ip = request.headers.get("cf-connecting-ip", "")
+        visitor = hashlib.sha256(f"{salt}|{day}|{ip}".encode()).hexdigest()[:32]
+        await count_app_check(env.DB, day, platform, visitor, version if version and APP_VERSION.fullmatch(version) else None)
+    except Exception:
+        pass
+
+
 @app.get("/api/app-config")
-async def app_config(platform: Literal["android", "ios"] = "android", env=env):
+async def app_config(request: Request, platform: Literal["android", "ios"] = "android", v: str | None = None, env=env):
+    await _count_app_check(request, platform, v, env)
     cfg = dict(DEFAULT_APP_CONFIG[platform])
     if raw := await env.CACHE.get(f"app_config:{platform}"):
         try:

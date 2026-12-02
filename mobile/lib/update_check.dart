@@ -117,7 +117,7 @@ Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
 
   try {
     final info = await PackageInfo.fromPlatform();
-    final config = await fetchAppConfig();
+    final config = await fetchAppConfig(version: info.version);
     final prompt = evaluateUpdate(info.version, config, dismissedVersion: dismissedUpdateVersion);
     if (prompt == null || !context.mounted) return;
     await showUpdateDialog(context, prompt);
