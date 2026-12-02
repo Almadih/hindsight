@@ -23,6 +23,10 @@ api/scripts/calibrate/data/
 
 /graft/
 /promo/
+promo/build/
+promo/assets/
+promo/.env
+promo/out/
 /reports/
 
 # Local-only KV config script and its test
