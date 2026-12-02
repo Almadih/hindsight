@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.almadih.hindsight",
+      "sha256_cert_fingerprints": [
+        "07:67:76:50:E9:FC:82:71:2D:E7:C7:A7:43:0B:C2:6B:D9:7A:F8:9A:F8:81:C0:FE:BA:FB:D2:34:AA:F1:39:F4"
+      ]
+    }
+  }
+]
