@@ -8,9 +8,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${SITE}/`, lastModified: "2026-11-23" },
     { url: `${SITE}/how-it-works`, lastModified: "2026-11-23" },
-    { url: `${SITE}/how-to-review-a-chess-game`, lastModified: "2026-11-23" },
-    { url: `${SITE}/brilliant-move`, lastModified: "2026-11-23" },
-    { url: `${SITE}/chess-accuracy`, lastModified: "2026-11-23" },
+    { url: `${SITE}/how-to-review-a-chess-game`, lastModified: "2026-12-03" },
+    { url: `${SITE}/brilliant-move`, lastModified: "2026-12-03" },
+    { url: `${SITE}/chess-accuracy`, lastModified: "2026-12-03" },
     { url: `${SITE}/privacy`, lastModified: "2026-12-02" },
     { url: `${SITE}/terms`, lastModified: "2026-11-24" },
   ];

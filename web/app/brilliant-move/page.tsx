@@ -6,11 +6,23 @@ import { DEMO } from "@/lib/demo-game";
 import { BADGE } from "@/lib/review";
 import { pageMeta } from "@/lib/site";
 
+const PATH = "/brilliant-move";
 const TITLE = "What makes a move brilliant in chess";
+const META_TITLE = "Brilliant Move in Chess: Rules & Rarity";
 const DESCRIPTION =
-  "What a brilliant move in chess is, the exact test Hindsight uses to award one, and how it differs from a great move. Shown on Morphy's Opera Game.";
+  "Does a brilliant move have to be a sacrifice, how rare is one, and how is it better than a best move? Exact rules, Chess.com comparison, and Morphy's 10. Nxb5.";
 
-export const metadata = pageMeta("/brilliant-move", TITLE, DESCRIPTION);
+export const metadata = pageMeta(PATH, META_TITLE, DESCRIPTION);
+
+const TH = "border-b border-line px-4 py-3 text-left font-bold";
+const TD = "border-b border-line px-4 py-3";
+
+const COMPARISON = [
+  ["Brilliant (!!)", "Best (or within 1.5%)", "Under 5%", "Sound piece sacrifice; position not already won"],
+  ["Great (!)", "Best", "Under 10%", "Only good move: 2nd-best is ≥10% worse (≥16% out of check)"],
+  ["Best", "Best", "0%", "Engine's top choice, quiet or tactical"],
+  ["Excellent", "Near best", "Under 3%", "Close to the top line with almost no loss"],
+] as const;
 
 // "9... b5" / "10. Nxb5", as the homepage writes moves.
 const num = (m: { ply: number; color: string; san: string }) => `${Math.ceil(m.ply / 2)}.${m.color === "black" ? ".." : ""} ${m.san}`;
@@ -27,12 +39,13 @@ export default function BrilliantMove() {
   const reply = byPly(20);
 
   return (
-    <ArticleShell path="/brilliant-move" title={TITLE} description={DESCRIPTION} modified="2026-11-23" updated="November 2026">
+    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-03" updated="December 2026">
       <section className={SECTION}>
-        <h2 className={H2}>What Brilliant means here</h2>
+        <h2 className={H2}>Does a brilliant move have to be a sacrifice?</h2>
         <p className={P}>
-          A brilliant move is the best move in the position, and it gives up material to play it. It is not a flashy move, and it is not just a good one. It is a
-          sound sacrifice.
+          Yes. On both Chess.com and Hindsight, a brilliant move (<code>!!</code>) must be a sound piece sacrifice — a move that leaves a minor piece, rook, or
+          queen en prise while staying the best (or near-best) line in the position. You cannot get a brilliant move without sacrificing material, and a pawn
+          sacrifice alone does not count.
         </p>
         <p className={`${P} flex items-center gap-3`}>
           <BadgeIcon badge="brilliant" size={28} />
@@ -41,32 +54,91 @@ export default function BrilliantMove() {
           </span>
         </p>
         <p className={P}>
-          Hindsight Chess reviews your Chess.com and Lichess games with Stockfish 19 in your browser. The rule below is the one it applies to every move.
+          Simple trades, promotions, pieces that were already trapped, and sacrifices you immediately win straight back are excluded. Hindsight Chess reviews your
+          Chess.com and Lichess games with{" "}
+          <a href="https://stockfishchess.org/" className={A}>
+            Stockfish 19
+          </a>{" "}
+          in your browser using the transparent rule set below.
         </p>
       </section>
 
       <section className={SECTION}>
-        <h2 className={H2}>The exact test</h2>
+        <h2 className={H2}>The exact rules for a brilliant move</h2>
         <p className={P}>
-          Winning chances come from the engine&rsquo;s centipawn score, using the formula on <Link href="/how-it-works" className={A}>how it works</Link>. A move is
-          Brilliant when all of these hold:
+          Winning chances come from the engine&rsquo;s centipawn score, using the formula on{" "}
+          <Link href="/how-it-works" className={A}>
+            how it works
+          </Link>
+          . A move is Brilliant when all five conditions hold:
         </p>
         <ul className="mt-4 max-w-[60ch] list-disc space-y-2 pl-6 text-lg text-muted">
           <li>It is the engine&rsquo;s best move, or ties it.</li>
-          <li>It is a sacrifice: it risks at least an exchange on a piece that is not a pawn.</li>
+          <li>It is a piece sacrifice: it risks at least an exchange on a piece that is not a pawn.</li>
           <li>It loses less than 5% of your winning chances.</li>
-          <li>You still have at least 45% winning chances after it.</li>
+          <li>You still have at least 45% winning chances after it (it cannot be a desperate blunder in a lost position).</li>
           <li>
             The position was not already easily won. The engine&rsquo;s second-best line must stay under 85%, so a sacrifice is not credited when any move would
             have won.
           </li>
         </ul>
         <p className={P}>
-          There is a near-best variant. A sacrifice that is not the engine&rsquo;s first choice still counts if it is within 1.5% of the best line, leaves you at
-          50% or more, and passes the same &ldquo;not already won&rdquo; check.
+          There is a near-best variant: a sacrifice that is not the engine&rsquo;s first choice still counts if it stays within 1.5% of the best line, leaves you
+          at 50% or more, and passes the same &ldquo;not already won&rdquo; check.
         </p>
         <p className={P}>
-          Trades, promotions, pieces that were already trapped, and sacrifices the mover wins straight back do not count as sacrifices.
+          This follows the same core idea as{" "}
+          <a href="https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc" className={A}>
+            Chess.com&rsquo;s move classification
+          </a>
+          . The main difference is that Chess.com adjusts how generous the brilliant badge is based on your rating, whereas Hindsight applies one fixed,
+          open-source rule across every Chess.com and Lichess game.
+        </p>
+      </section>
+
+      <section className={SECTION}>
+        <h2 className={H2}>Is a brilliant move better than a Best move?</h2>
+        <p className={P}>
+          No — a brilliant move is not stronger than the engine&rsquo;s Best move. It <em>is</em> the Best move (or within 1.5% of it), distinguished because it
+          requires sacrificing a piece. A quiet Best move can be just as accurate objectively; Brilliant simply flags the subset of top moves that are hard to see
+          because they give up material.
+        </p>
+        <div className="mt-6 max-w-[72ch] overflow-x-auto">
+          <table className="w-full text-left text-base">
+            <caption className="pb-3 text-left text-sm text-muted">How Brilliant compares with Great, Best, and Excellent moves in Hindsight</caption>
+            <thead>
+              <tr>
+                <th scope="col" className={TH}>
+                  Verdict
+                </th>
+                <th scope="col" className={TH}>
+                  Engine rank
+                </th>
+                <th scope="col" className={TH}>
+                  Win% lost
+                </th>
+                <th scope="col" className={TH}>
+                  What makes it special
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {COMPARISON.map(([verdict, rank, lost, note]) => (
+                <tr key={verdict}>
+                  <th scope="row" className={`${TD} font-bold text-fg`}>
+                    {verdict}
+                  </th>
+                  <td className={TD}>{rank}</td>
+                  <td className={`${TD} font-mono`}>{lost}</td>
+                  <td className={TD}>{note}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className={P}>
+          The engine checks Brilliant before Great. If a move is both the only good move and a sound piece sacrifice, it earns Brilliant. If it is the lone move
+          that holds or wins the position without giving up material, it earns Great.
         </p>
       </section>
 
@@ -92,30 +164,20 @@ export default function BrilliantMove() {
       </section>
 
       <section className={SECTION}>
-        <h2 className={H2}>Brilliant vs Great</h2>
+        <h2 className={H2}>How hard is it to get a brilliant move in chess?</h2>
         <p className={P}>
-          A Great move is also the engine&rsquo;s best move, but it earns its badge by being the only move that holds your position together, not by giving up
-          material.
-        </p>
-        <ul className="mt-4 max-w-[60ch] list-disc space-y-2 pl-6 text-lg text-muted">
-          <li>The second-best move is at least 10% of winning chances worse. When you are escaping check, the gap must be at least 16%.</li>
-          <li>It is not a recapture and not a free capture.</li>
-          <li>You have at least 35% after it, and the move loses under 10%.</li>
-          <li>The position was not already easily won: the second-best line stays under 75%.</li>
-        </ul>
-        <p className={P}>
-          The engine checks Brilliant first. If a move is a sound sacrifice, it is Brilliant. If it is only the lone good move, it is Great.
-        </p>
-      </section>
-
-      <section className={SECTION}>
-        <h2 className={H2}>Why brilliant moves are rare</h2>
-        <p className={P}>
-          Two things must be true at once. The move has to be the best one, and it has to give up material. Most best moves are quiet or win material, and most
-          sacrifices are not best. Add the limits on lost chances and on already-won positions, and few moves pass.
+          Very hard — most rated games finish with zero brilliant moves. Two rare conditions have to overlap on the same ply: the move has to be the engine&rsquo;s
+          top (or near-top) choice, and it has to sacrifice a piece in a position that is not already decided. Most best moves are quiet or win material, and most
+          sacrifices are unsound.
         </p>
         <p className={P}>
-          The limits also work as a guard. A sacrifice that loses 5% or more, or one you play when you were winning anyway, is not credited.
+          Great moves (<code>!</code>) are noticeably more common than brilliant moves because they do not require a sacrifice. Any sharp tactical position where
+          only one move keeps your advantage — such as a precise defense out of check or a single winning fork — can produce a Great move, whereas Brilliant
+          requires putting real material on the line.
+        </p>
+        <p className={P}>
+          If you want to spot more of them in your own games, look for forcing checks, captures, and threats whenever your opponent leaves their king in the center
+          or pieces undefended — especially in balanced positions where a quiet move would let them consolidate.
         </p>
       </section>
 

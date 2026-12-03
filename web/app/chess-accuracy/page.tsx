@@ -3,22 +3,24 @@ import { A, ArticleShell, H2, P, SECTION } from "@/components/ArticleShell";
 import { DEMO } from "@/lib/demo-game";
 import { pageMeta } from "@/lib/site";
 
+const PATH = "/chess-accuracy";
 const TITLE = "How chess accuracy works";
+const META_TITLE = "Chess Accuracy: Formula & Chess.com Data";
 const DESCRIPTION =
-  "How chess accuracy is calculated from engine scores, and how Hindsight's accuracy for Chess.com and Lichess games compares with Chess.com's own numbers.";
+  "How chess accuracy is calculated from Stockfish centipawns, typical scores by rating band, and how Hindsight compares with Chess.com and Lichess.";
 
-export const metadata = pageMeta("/chess-accuracy", TITLE, DESCRIPTION);
+export const metadata = pageMeta(PATH, META_TITLE, DESCRIPTION);
 
 // Same curve as api/src/review/winprob.py move_accuracy, used only to render the worked example.
 const moveAccuracy = (lost: number) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * 2.7 * Math.max(0, lost)) - 3.1669));
 
-// Output of api/scripts/calibrate/fit.py: Hindsight minus Chess.com accuracy, mean per rating band.
+// Output of api/scripts/calibrate/fit.py & games.jsonl: Chess.com mean accuracy + Hindsight delta per rating band.
 const BANDS = [
-  ["0–999", 13, "+3.9"],
-  ["1000–1499", 12, "−1.6"],
-  ["1500–1999", 11, "+0.9"],
-  ["2000–2499", 10, "−1.8"],
-  ["2500+", 14, "−3.2"],
+  ["0–999", 13, "63.5", "+3.9"],
+  ["1000–1499", 12, "76.1", "−1.6"],
+  ["1500–1999", 11, "75.3", "+0.9"],
+  ["2000–2499", 10, "85.6", "−1.8"],
+  ["2500+", 14, "81.6", "−3.2"],
 ] as const;
 
 const TH = "border-b border-line px-4 py-3 text-left font-bold";
@@ -29,7 +31,7 @@ export default function ChessAccuracy() {
   const lost = move.wBefore - move.wAfter;
 
   return (
-    <ArticleShell path="/chess-accuracy" title={TITLE} description={DESCRIPTION} modified="2026-11-23" updated="November 2026">
+    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-03" updated="December 2026">
       <section className={SECTION}>
         <h2 className={H2}>What accuracy measures</h2>
         <p className={P}>
@@ -91,9 +93,11 @@ export default function ChessAccuracy() {
           The curve was fitted against Chess.com&rsquo;s own accuracies on 30 rated games, 60 player-games, across five rating bands. Overall, Hindsight is within
           3.7 points of Chess.com on average, with a bias of &minus;0.4.
         </p>
-        <div className="mt-6 max-w-[60ch] overflow-x-auto">
+        <div className="mt-6 max-w-[68ch] overflow-x-auto">
           <table className="w-full text-left text-base">
-            <caption className="pb-3 text-left text-sm text-muted">Hindsight minus Chess.com accuracy, mean per rating band, in points</caption>
+            <caption className="pb-3 text-left text-sm text-muted">
+              Calibration sample (60 rated player-games): Chess.com mean accuracy and Hindsight minus Chess.com, per rating band
+            </caption>
             <thead>
               <tr>
                 <th scope="col" className={TH}>
@@ -103,17 +107,21 @@ export default function ChessAccuracy() {
                   Player-games
                 </th>
                 <th scope="col" className={TH}>
-                  Mean difference
+                  Chess.com mean
+                </th>
+                <th scope="col" className={TH}>
+                  Hindsight diff
                 </th>
               </tr>
             </thead>
             <tbody>
-              {BANDS.map(([band, n, diff]) => (
+              {BANDS.map(([band, n, mean, diff]) => (
                 <tr key={band}>
                   <th scope="row" className={`${TD} font-normal`}>
                     {band}
                   </th>
                   <td className={TD}>{n}</td>
+                  <td className={`${TD} font-mono`}>{mean}</td>
                   <td className={`${TD} font-mono`}>{diff}</td>
                 </tr>
               ))}
@@ -127,10 +135,31 @@ export default function ChessAccuracy() {
       </section>
 
       <section className={SECTION}>
-        <h2 className={H2}>Accuracy is not rating</h2>
+        <h2 className={H2}>What is a good chess accuracy by rating?</h2>
         <p className={P}>
-          Accuracy depends on how hard the position was. A quiet game where every move is obvious can score high for any player. A tactical game with few good
-          moves scores lower for everyone. Two players with the same accuracy can be very different strengths.
+          In our 60-game calibration sample, average accuracy climbs from around 63% under 1000 Elo to ~75% between 1000 and 2000, and 80&ndash;85%+ above
+          2000. Even within a single rating band, though, scores swung from 36% to 98% depending on game length and tactical complexity.
+        </p>
+        <p className={P}>
+          That is why accuracy is not a rating. A quiet 20-move game where every move is obvious can score 90% for a beginner, while a sharp tactical battle can
+          score 72% for a master. Track your trend across ten or twenty games rather than a single result.
+        </p>
+      </section>
+
+      <section className={SECTION}>
+        <h2 className={H2}>Chess.com vs Lichess accuracy</h2>
+        <p className={P}>
+          Both{" "}
+          <a href="https://support.chess.com/en/articles/8708970-how-is-accuracy-in-analysis-determined" className={A}>
+            Chess.com
+          </a>{" "}
+          and{" "}
+          <a href="https://lichess.org/page/accuracy" className={A}>
+            Lichess
+          </a>{" "}
+          convert Stockfish centipawns into winning chances and score each move on an exponential curve before blending plain and harmonic means. Chess.com also
+          weights moves by position volatility and uses a steeper curve, so the exact same PGN often scores a few points differently between the two sites.
+          Hindsight uses the same Stockfish 19 formula for both platforms so your numbers stay comparable.
         </p>
       </section>
 

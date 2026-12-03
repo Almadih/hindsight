@@ -5,116 +5,118 @@ import { APK_URL, pageMeta } from "@/lib/site";
 
 const PATH = "/how-to-review-a-chess-game";
 const TITLE = "How to review a chess game";
+const META_TITLE = "How to Review a Chess Game (Step-by-Step)";
 const DESCRIPTION =
-  "How to review a chess game for free: load your Chess.com or Lichess game, read the graph, find the turning point and learn the better move. No account.";
+  "A 10-minute method to review your chess games and actually improve: spot the turning point, retry blunders before seeing the engine, and track patterns.";
 
-export const metadata = pageMeta(PATH, TITLE, DESCRIPTION);
+export const metadata = pageMeta(PATH, META_TITLE, DESCRIPTION);
 
 export default function HowToReviewAChessGame() {
   return (
-    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-11-23" updated="November 2026">
+    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-03" updated="December 2026">
       <section className={SECTION}>
         <p className={P}>
-          A good review takes ten minutes and shows you the one or two moments that decided the game. Hindsight Chess does this for free, with no account, for
-          games from Chess.com and Lichess. Here is the whole flow, step by step.
+          Reviewing a chess game does not mean clicking through every engine arrow for an hour. A useful review takes ten minutes and focuses on the one or two
+          moments that actually decided the game. Below is a practical six-step routine you can run for free on any Chess.com, Lichess, or over-the-board game
+          with{" "}
+          <Link href="/" className={A}>
+            Hindsight Chess
+          </Link>{" "}
+          — no account required.
         </p>
       </section>
 
       <section className={SECTION}>
-        <h2 className={H2}>1. Find your game</h2>
+        <h2 className={H2}>1. Do a 2-minute pass without the engine</h2>
         <p className={P}>
-          On the <Link href="/" className={A}>home page</Link>, pick <strong>Chess.com</strong> or <strong>Lichess</strong>, type your username and press{" "}
-          <strong>Review my games</strong>. You get a list of your recent standard games from the last two months, each marked Won, Lost or Draw. Click one to
-          start.
-        </p>
-        <p className={P}>
-          Played somewhere else, or want a game from over the board? Choose <strong>or paste a PGN</strong>, paste the game and press{" "}
-          <strong>Review this game</strong>. A game you have already reviewed shows <strong>Reviewed</strong> with its accuracy, and opens at once.
+          Before you look at a single evaluation number, replay the game while your memory is still fresh. Ask yourself two questions: where did you stop knowing
+          what to do, and which move felt uncomfortable? Writing down one or two candidate moments first keeps the engine from doing all the thinking for you.
         </p>
       </section>
 
       <section className={SECTION}>
-        <h2 className={H2}>2. Let the engine run</h2>
+        <h2 className={H2}>2. Run Stockfish on the game</h2>
         <p className={P}>
-          Stockfish 19 checks every position of the game inside your browser. Nothing is uploaded to a queue. A progress bar shows the move it is on, and the
-          engine&rsquo;s favourite move so far.
-        </p>
-        <p className={P}>
-          The <strong>Engine depth</strong> menu on the review page sets how deep it searches: Quick (depth {QUALITY_DEPTH.quick}), Standard (depth{" "}
-          {QUALITY_DEPTH.standard}) or Deep (depth {QUALITY_DEPTH.deep}). Standard is the default. Deeper is slower and a little more accurate. You can run up
-          to 60 new reviews a day; reopening one you have already reviewed is free.
-        </p>
-      </section>
-
-      <section className={SECTION}>
-        <h2 className={H2}>3. Read the graph</h2>
-        <p className={P}>
-          The graph shows White&rsquo;s chance of winning after every move. Up means White is doing better, down means Black is. A steady line is a quiet game. A
-          sharp drop is a mistake. Click anywhere on the graph to jump to that move. The bar beside the board shows the same evaluation for the move you are on.
+          Next, bring in an engine to check your instincts. On the{" "}
+          <Link href="/" className={A}>
+            home page
+          </Link>
+          , pick <strong>Chess.com</strong> or <strong>Lichess</strong>, enter your username, and select a recent game — or choose{" "}
+          <strong>or paste a PGN</strong> for an over-the-board game.{" "}
+          <a href="https://stockfishchess.org/" className={A}>
+            Stockfish 19
+          </a>{" "}
+          runs locally in your browser at Quick (depth {QUALITY_DEPTH.quick}), Standard (depth {QUALITY_DEPTH.standard}), or Deep (depth {QUALITY_DEPTH.deep}),
+          with up to 60 free reviews a day.
         </p>
       </section>
 
       <section className={SECTION}>
-        <h2 className={H2}>4. Jump to the key moments</h2>
+        <h2 className={H2}>3. Find the first turning point on the graph</h2>
         <p className={P}>
-          Open the <strong>Summary</strong> tab. It lists the key moments of the game: your costliest errors, plus any great or brilliant moves. Press{" "}
-          <strong>Start with the first key moment</strong>, then use <strong>Next key moment</strong> and <strong>Previous key moment</strong> to walk through
-          them. After the last one, <strong>Finish review</strong> gives you a recap. On a keyboard, <kbd>N</kbd> and <kbd>P</kbd> do the same, and the arrow keys
-          step one move at a time.
+          Skip minor opening inaccuracies at first and look at the evaluation graph for the first big cliff. In most club and online games, one mistake shifts the
+          game from equal to lost, and the blunders that follow happen because the position is already collapsing. Click that drop on the graph — or open the{" "}
+          <strong>Summary</strong> tab to jump straight through the key moments with <kbd>N</kbd> and <kbd>P</kbd>.
         </p>
       </section>
 
       <section className={SECTION}>
-        <h2 className={H2}>5. Read each verdict</h2>
+        <h2 className={H2}>4. Retry your mistakes before seeing the answer</h2>
         <p className={P}>
-          Every move gets one of ten verdicts, from Brilliant to Blunder, based on how much of your winning chances it kept. A card under the board gives the
-          verdict and the evaluation, and on key moments a short coach note explains what happened. The notes are written by AI, so treat them as a second
-          opinion.
-        </p>
-        <p className={P}>
-          Brilliant is the rarest, and it has strict rules: see <Link href="/brilliant-move" className={A}>what makes a move brilliant</Link>. The full ladder,
-          with the exact thresholds, is on <Link href="/how-it-works" className={A}>how it works</Link>.
+          Passively watching engine lines feels productive, but active recall is what sticks. On every mistake or blunder, Hindsight keeps the best move hidden
+          at first so you can try to solve the position yourself. Press <strong>Retry this move</strong> and play your candidate on the board; only after testing
+          your own idea should you press <strong>Show answer</strong> and <strong>Play the best line</strong> to see why the engine&rsquo;s move works.
         </p>
       </section>
 
       <section className={SECTION}>
-        <h2 className={H2}>6. Compare with the better move</h2>
+        <h2 className={H2}>5. Separate tactical misses from pattern errors</h2>
         <p className={P}>
-          On a mistake or blunder, the better move stays hidden at first, so you can look for it yourself. Press <strong>Retry this move</strong>, then play
-          your answer on the board. A wrong try gets a hint and the winning chances it keeps. When you are done, press <strong>Show answer</strong> to see the
-          engine&rsquo;s arrow and the coach note, then <strong>Play the best line</strong> to watch the line play out.
+          Every move gets one of ten verdicts, from Brilliant to Blunder, plus short AI coach notes on key moments (treat the notes as a second opinion alongside
+          the engine line). Group your errors by cause rather than just move quality:
+        </p>
+        <ul className="mt-4 max-w-[60ch] list-disc space-y-2 pl-6 text-lg text-muted">
+          <li>
+            <strong className="text-fg">Opening:</strong> Did you leave book early or fall into a recurring trap?
+          </li>
+          <li>
+            <strong className="text-fg">Tactics:</strong> Did you miss a fork, pin, back-rank mate, or undefended piece?
+          </li>
+          <li>
+            <strong className="text-fg">Endgame:</strong> Did you drop a winning king-and-pawn or rook ending under time pressure?
+          </li>
+        </ul>
+        <p className={P}>
+          For how the move verdicts work, see{" "}
+          <Link href="/brilliant-move" className={A}>
+            what makes a move brilliant
+          </Link>{" "}
+          and the full ladder on{" "}
+          <Link href="/how-it-works" className={A}>
+            how it works
+          </Link>
+          .
         </p>
       </section>
 
       <section className={SECTION}>
-        <h2 className={H2}>7. Check your accuracy</h2>
+        <h2 className={H2}>6. Pick one lesson and ignore the rest</h2>
         <p className={P}>
-          The Summary tab also shows an accuracy score for each player, a game rating estimated from it, and your moves counted by verdict. Accuracy is the
-          average quality of your moves, with one blunder still counting. <Link href="/chess-accuracy" className={A}>How chess accuracy works</Link> explains the
-          maths.
+          Check your accuracy score and verdict counts in the Summary tab, but do not obsess over one game&rsquo;s percentage —{" "}
+          <Link href="/chess-accuracy" className={A}>
+            how chess accuracy works
+          </Link>{" "}
+          explains why sharp games naturally score lower than quiet ones. Walk away with one concrete habit to test in your next game (for example, &ldquo;check
+          opponent checks before pushing an f-pawn&rdquo;).
         </p>
-      </section>
-
-      <section className={SECTION}>
-        <h2 className={H2}>8. Share it, redo it, take it with you</h2>
         <p className={P}>
-          Press <strong>Share</strong> to copy a link to the review. <strong>Re-analyze</strong> runs the engine again, for instance at a deeper setting.{" "}
-          <strong>Your player page</strong> collects your games. Prefer your phone? There is a{" "}
+          You can press <strong>Share</strong> to send a review link to a friend or coach, <strong>Re-analyze</strong> at a deeper setting, or review on your
+          phone with the{" "}
           <a href={APK_URL} className={A}>
             free Android app
-          </a>{" "}
-          too.
+          </a>
+          .
         </p>
-      </section>
-
-      <section className={SECTION}>
-        <h2 className={H2}>Tips for learning from a review</h2>
-        <ul className={`${P} list-disc space-y-2 pl-6`}>
-          <li>Review soon after you play, while you still remember what you were thinking.</li>
-          <li>Start at the first big drop in the graph. Later errors often follow from it.</li>
-          <li>Find your own better move before you look at the engine line.</li>
-          <li>Pick one lesson per game, not every flagged move.</li>
-        </ul>
       </section>
     </ArticleShell>
   );
