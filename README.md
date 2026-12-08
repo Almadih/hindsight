@@ -1,6 +1,6 @@
 # Hindsight Chess
 
-**Live: [hindsight.almadih.dev](https://hindsight.almadih.dev)** · [How it works](https://hindsight.almadih.dev/how-it-works) · **[Android app (APK)](https://github.com/Almadih/hindsight/releases/latest/download/hindsight.apk)**
+**Live: [hindsight.almadih.dev](https://hindsight.almadih.dev)** · [How it works](https://hindsight.almadih.dev/how-it-works) · **[Android app (APK)](https://hindsight.almadih.dev/download/hindsight.apk)**
 
 ![Hindsight Chess](web/app/opengraph-image.png)
 
@@ -17,7 +17,7 @@ Review games on your phone: the same verdicts, accuracy, coach notes and retry m
 natively on the device. Free and no account. It opens shared `hindsight.almadih.dev/review` and `/player` links
 straight in the app.
 
-Install: download [`hindsight.apk`](https://github.com/Almadih/hindsight/releases/latest/download/hindsight.apk)
+Install: download [`hindsight.apk`](https://hindsight.almadih.dev/download/hindsight.apk)
 from the [latest release](https://github.com/Almadih/hindsight/releases/latest) and allow installs from your browser
 when Android asks. It isn't on Google Play.
 
@@ -69,9 +69,12 @@ Schema changes: `uv run pywrangler d1 execute DB --remote --file schema.sql` (st
 Pushes to `main` deploy automatically (`.github/workflows/deploy.yml`, needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets). It also applies new files in `api/migrations` with `pywrangler d1 migrations apply DB --remote`.
 
 Android releases: bump `version` in `mobile/pubspec.yaml` and push a `v*` tag (e.g. `v1.0.8`). `.github/workflows/mobile.yml`
-analyzes, tests, builds a release-signed APK and attaches it to the GitHub release as `hindsight.apk`, so the
-`releases/latest/download/hindsight.apk` link always serves the newest build. Needs the `ANDROID_KEYSTORE_BASE64`,
-`ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` repository secrets.
+analyzes, tests, builds a release-signed APK and attaches it to the GitHub release as `hindsight.apk`. It also uploads
+it to the `hindsight-releases` R2 bucket (served at `dl.almadih.dev`) as `android/<tag>/hindsight.apk` and sets the KV
+key `apk:android:latest` to the tag, so `hindsight.almadih.dev/download/hindsight.apk` redirects to the newest build
+on Cloudflare (falling back to GitHub if no tag is set). Needs the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`
+and `ANDROID_KEY_ALIAS` repository secrets, plus `CLOUDFLARE_API_TOKEN` (with R2 and Workers KV edit) and
+`CLOUDFLARE_ACCOUNT_ID`.
 
 ## Third-party assets
 
