@@ -303,7 +303,7 @@ def test_app_config_kv_override_and_sanitization():
         "min_version": "0.0.0",
         "title": "Update available",
         "message": "Please update.",
-        "store_url": "https://github.com/Almadih/hindsight/releases/latest/download/hindsight.apk",
+        "store_url": "https://hindsight.almadih.dev/download/hindsight.apk",
     }
     assert "unknown_key" not in body
 
@@ -341,3 +341,22 @@ def test_app_config_counts_daily_visitors_without_storing_ips():
     broken.STATS_SALT = "s3cret"
     broken.DB = None  # a D1 outage must not break the update check
     assert asyncio.run(entry.app_config(_req(), env=broken)).status_code == 200
+
+
+def test_download_apk_redirects_to_r2_release_or_github():
+    env = _env()
+    # Nothing uploaded yet, or no bucket configured: GitHub.
+    res = asyncio.run(entry.download_apk(env=env))
+    assert res.status_code == 302
+    assert res.headers["location"] == entry.GITHUB_APK_URL
+    env.CACHE.data[entry.APK_LATEST_KEY] = "v1.2.3"
+    assert asyncio.run(entry.download_apk(env=env)).headers["location"] == entry.GITHUB_APK_URL
+
+    env.APK_BASE_URL = "https://dl.example.dev/"
+    res = asyncio.run(entry.download_apk(env=env))
+    assert res.headers["location"] == "https://dl.example.dev/android/v1.2.3/hindsight.apk"
+    assert res.headers["cache-control"] == "public, max-age=300"
+
+    # A malformed pointer never builds a URL from it.
+    env.CACHE.data[entry.APK_LATEST_KEY] = "../../evil"
+    assert asyncio.run(entry.download_apk(env=env)).headers["location"] == entry.GITHUB_APK_URL

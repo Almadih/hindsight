@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 
 export const SITE = "https://hindsight.almadih.dev";
 export const SITE_NAME = "Hindsight Chess";
-export const APK_URL = "https://github.com/Almadih/hindsight/releases/latest/download/hindsight.apk";
+// Redirects (api/src/entry.py) to the latest release cached in Cloudflare R2.
+export const APK_URL = `${SITE}/download/hindsight.apk`;
 export const RELEASES_URL = "https://github.com/Almadih/hindsight/releases/latest";
 export const REPO_URL = "https://github.com/Almadih/hindsight";
 export const CONTACT_EMAIL = "privacy@almadih.dev";

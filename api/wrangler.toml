@@ -6,8 +6,12 @@ compatibility_flags = ["python_workers"]
 # The Next static export (web/out, built with `npm run build`); only /api/* reaches the Python code.
 [assets]
 directory = "../web/out"
-run_worker_first = ["/api/*"]
+run_worker_first = ["/api/*", "/download/*"]
 not_found_handling = "404-page"
+
+[vars]
+# Public R2 bucket `hindsight-releases` (custom domain); /download/hindsight.apk redirects here.
+APK_BASE_URL = "https://dl.almadih.dev"
 
 # Shared review cache. `pywrangler dev` uses a local SQLite copy; deploys use the real database.
 [[d1_databases]]

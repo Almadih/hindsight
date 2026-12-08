@@ -111,6 +111,26 @@ jobs:
               --generate-notes
           fi
 
+      # Cloudflare copy users download from (via hindsight.almadih.dev/download/hindsight.apk). Each tag gets its
+      # own immutable object; the KV pointer moves only after the upload succeeds. The GitHub release stays as a backup.
+      - name: Upload APK to R2 and point the download link at it
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID secret"
+            exit 1
+          fi
+          npx --yes wrangler@4 r2 object put "hindsight-releases/android/$GITHUB_REF_NAME/hindsight.apk" \
+            --remote \
+            --file build/app/outputs/flutter-apk/hindsight.apk \
+            --content-type application/vnd.android.package-archive \
+            --content-disposition 'attachment; filename="hindsight.apk"' \
+            --cache-control 'public, max-age=31536000, immutable'
+          npx --yes wrangler@4 kv key put apk:android:latest "$GITHUB_REF_NAME" \
+            --namespace-id 29616266b5914ba6b52a582343358631 --remote
+
       - name: Prepare AAB artifact
         run: cp build/app/outputs/bundle/release/app-release.aab build/app/outputs/bundle/release/hindsight.aab
 

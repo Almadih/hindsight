@@ -49,7 +49,7 @@ const FAQ: { q: string; a: string; link?: { href: string; text: string } }[] = [
   },
   { q: "Does it work with Lichess?", a: "Yes, same flow. Lichess users also get verdicts in plain words, not just engine lines." },
   { q: "Which engine does it use?", a: "Stockfish 19, run in your browser at depth 16 by default." },
-  { q: "Is there a mobile app?", a: "Yes, for Android. Download the latest APK directly from GitHub.", link: { href: APK_URL, text: "Download the APK" } },
+  { q: "Is there a mobile app?", a: "Yes, for Android. Download the latest APK directly.", link: { href: APK_URL, text: "Download the APK" } },
   {
     q: "How is accuracy calculated?",
     a: "From the winning chances each move loses, checked against Chess.com's own numbers.",

@@ -5,7 +5,7 @@ import time
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Path, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from workers import fetch
 from workers.asgi import entrypoint, env
@@ -55,7 +55,7 @@ DEFAULT_APP_CONFIG: dict[str, dict[str, str | None]] = {
         "min_version": "0.0.0",
         "title": None,
         "message": None,
-        "store_url": "https://github.com/Almadih/hindsight/releases/latest/download/hindsight.apk",
+        "store_url": "https://hindsight.almadih.dev/download/hindsight.apk",
     },
     "ios": {
         "latest_version": "0.0.0",
@@ -65,6 +65,26 @@ DEFAULT_APP_CONFIG: dict[str, dict[str, str | None]] = {
         "store_url": None,
     },
 }
+
+
+GITHUB_APK_URL = "https://github.com/Almadih/hindsight/releases/latest/download/hindsight.apk"
+# CI uploads each release to R2 at android/<tag>/hindsight.apk, then writes <tag> here.
+APK_LATEST_KEY = "apk:android:latest"
+RELEASE_TAG = re.compile(r"v\d{1,3}\.\d{1,3}\.\d{1,3}(?:[-+][0-9A-Za-z.-]{1,40})?")
+
+
+@app.get("/download/hindsight.apk")
+async def download_apk(env=env):
+    """Stable download link: redirects to the current release's immutable copy in R2.
+
+    Falls back to GitHub when R2 isn't configured or no release has been uploaded yet."""
+    base = getattr(env, "APK_BASE_URL", None)
+    tag = await env.CACHE.get(APK_LATEST_KEY)
+    if base and tag and RELEASE_TAG.fullmatch(tag):
+        url = f"{base.rstrip('/')}/android/{tag}/hindsight.apk"
+    else:
+        url = GITHUB_APK_URL
+    return RedirectResponse(url, status_code=302, headers={"Cache-Control": "public, max-age=300"})
 
 
 APP_VERSION = re.compile(r"\d{1,3}\.\d{1,3}\.\d{1,3}")
