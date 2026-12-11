@@ -182,7 +182,7 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "evalWhite": 3.07,
    "mateWhite": null,
    "bestUci": "d8f6",
-   "coach": "It allows Qb3, winning a pawn."
+   "coach": "Nf6 walks into the double attack Qb3 hitting b7 and f7, losing a pawn by force. Qf6 was the move, covering f7 and preparing to contest the center. Watch for queen moves that hit two loose points at once—here b7 and f7 are both weak."
   },
   {
    "ply": 13,
@@ -266,7 +266,7 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "evalWhite": 5.31,
    "mateWhite": null,
    "bestUci": "e8d8",
-   "coach": "b5 weakens c6 because Nxb5 gains material, playing Kd8 instead safeguards king and delays commitment—check for weaknesses before pushing pawns."
+   "coach": "b5 tries to boot the bishop but hangs the pawn to Nxb5, since the knight also shields the c4 bishop. Kd8 was necessary to escape the pins, though White still castles into a raging attack. When your king sits on e8, defensive pawn grabs on the wing usually backfire."
   },
   {
    "ply": 19,
@@ -280,7 +280,7 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "evalWhite": 5.46,
    "mateWhite": null,
    "bestUci": "c3b5",
-   "coach": "Nxb5 gains material because Qb4+ is met by Qxb4, Nxb5 defends bishop and gains pawn—observe how Bxf6 falls short in winning chances."
+   "coach": "Nxb5 is a brilliant offer: the knight takes the pawn while defending the c4 bishop, so Black has no clean capture. Qb4+ is the only try, but after the forced trade White keeps a crushing attack. Sacrifices that both grab material and answer the threat are the ones to look for."
   },
   {
    "ply": 20,
@@ -294,7 +294,7 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "evalWhite": 7.52,
    "mateWhite": null,
    "bestUci": "e7b4",
-   "coach": "cxb5 misses Qb4+ because it wins material, playing Qb4+ instead gains material and challenges control—note the punishment that follows cxb5."
+   "coach": "cxb5 grabs the knight but ignores the check Qb4+, which wins material by force. After the queen trade, White's c3 and Bxb5+ keep all the pressure. When a sacrifice is offered, first ask what forcing move you're missing—here the check was the point."
   },
   {
    "ply": 21,
@@ -448,7 +448,7 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "evalWhite": 99.9,
    "mateWhite": 1,
    "bestUci": "b3b8",
-   "coach": "Qb8+ delivers mate because Nxb8 is forced, Qb8+ achieves checkmate and ends game—recognize the pattern of uncastled king and back-rank weakness."
+   "coach": "Qb8+ is the famous finish: the queen is offered, but any capture allows Rd8 mate on the back rank. Black's uncastled king on e8 makes the pattern work, and even the best try Nxb8 is mate next move. With the king stuck in the center, look for rook lifts to the d-file delivering mate."
   },
   {
    "ply": 32,
