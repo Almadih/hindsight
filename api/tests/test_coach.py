@@ -196,5 +196,6 @@ def test_build_messages_and_grounding_include_rich_board_context():
 
     asyncio.run(add_coach(r, capture_ai))
     assert captured["max_tokens"] == MAX_TOKENS >= 2000
+    assert captured["reasoning_effort"] == "low"
     assert "temperature" in captured
     assert r["moves"][1]["coach"] == "Rd1 piles onto the pinned rook on d7."

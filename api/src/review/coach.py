@@ -13,7 +13,7 @@ from .classify import VALUE
 from .tactics import NAME, parse_move
 
 # plan.md named @cf/meta/llama-3.1-8b-instruct; it was deprecated on 2026-05-30. This one supports JSON mode.
-MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+MODEL = "@cf/zai-org/glm-5.3"
 MAX_MOVES = 10
 PRIORITY = ["blunder", "miss", "brilliant", "mistake", "great"]
 MAX_COMMENT = 500
@@ -398,6 +398,8 @@ async def add_coach(report: dict, run_ai) -> None:
                 "messages": build_messages(report, moves, briefs=briefs),
                 "response_format": _response_format(len(moves)),
                 "max_tokens": MAX_TOKENS,
+                # GLM is a reasoning model: at default effort its thinking uses all of max_tokens and the reply is empty.
+                "reasoning_effort": "low",
                 "temperature": 0.4,
             },
         )
