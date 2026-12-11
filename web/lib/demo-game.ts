@@ -266,7 +266,7 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "evalWhite": 5.31,
    "mateWhite": null,
    "bestUci": "e8d8",
-   "coach": "Kd8 was stronger."
+   "coach": "b5 weakens c6 because Nxb5 gains material, playing Kd8 instead safeguards king and delays commitment—check for weaknesses before pushing pawns."
   },
   {
    "ply": 19,
@@ -280,7 +280,7 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "evalWhite": 5.46,
    "mateWhite": null,
    "bestUci": "c3b5",
-   "coach": "Nxb5 offers material. Nxb5 defends the bishop on c4. The best answer is Qb4+."
+   "coach": "Nxb5 gains material because Qb4+ is met by Qxb4, Nxb5 defends bishop and gains pawn—observe how Bxf6 falls short in winning chances."
   },
   {
    "ply": 20,
@@ -294,7 +294,7 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "evalWhite": 7.52,
    "mateWhite": null,
    "bestUci": "e7b4",
-   "coach": "Qb4+ would have won material."
+   "coach": "cxb5 misses Qb4+ because it wins material, playing Qb4+ instead gains material and challenges control—note the punishment that follows cxb5."
   },
   {
    "ply": 21,
@@ -448,7 +448,7 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "evalWhite": 99.9,
    "mateWhite": 1,
    "bestUci": "b3b8",
-   "coach": "Qb8+ offers material. It forces mate in 1. The best answer is Nxb8."
+   "coach": "Qb8+ delivers mate because Nxb8 is forced, Qb8+ achieves checkmate and ends game—recognize the pattern of uncastled king and back-rank weakness."
   },
   {
    "ply": 32,
