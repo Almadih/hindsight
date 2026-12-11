@@ -45,7 +45,13 @@ export default function HowItWorks() {
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <div>
             <h2 className={H2}>Verdicts</h2>
-            <p className="mt-4 max-w-[38ch] text-lg text-pretty text-muted">Ten verdicts, by winning chances lost.</p>
+            <p className="mt-4 max-w-[38ch] text-lg text-pretty text-muted">
+              Ten verdicts, by winning chances lost.{" "}
+              <Link href="/chess-move-classifications" className={A}>
+                Every classification explained
+              </Link>
+              .
+            </p>
             <p className="mt-4 max-w-[38ch] text-lg text-pretty text-muted">
               Morphy&rsquo;s reply {label(BRILLIANT)} kept White at {BRILLIANT.wAfter}% while offering the knight, so it is{" "}
               <Link href="/brilliant-move" className={A}>

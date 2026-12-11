@@ -39,7 +39,7 @@ export default function BrilliantMove() {
   const reply = byPly(20);
 
   return (
-    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-03" updated="December 2026">
+    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-11" updated="December 2026">
       <section className={SECTION}>
         <h2 className={H2}>Does a brilliant move have to be a sacrifice?</h2>
         <p className={P}>
@@ -136,6 +136,17 @@ export default function BrilliantMove() {
             </tbody>
           </table>
         </div>
+        <p className={P}>
+          A Great move is the other rare one: the only move that keeps your chances.{" "}
+          <Link href="/great-move" className={A}>
+            How Great moves work
+          </Link>
+          , or see{" "}
+          <Link href="/chess-move-classifications" className={A}>
+            all ten classifications
+          </Link>
+          .
+        </p>
         <p className={P}>
           The engine checks Brilliant before Great. If a move is both the only good move and a sound piece sacrifice, it earns Brilliant. If it is the lone move
           that holds or wins the position without giving up material, it earns Great.

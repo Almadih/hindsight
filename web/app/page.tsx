@@ -385,6 +385,21 @@ export default function Home() {
           <Link href="/chess-accuracy" className="hover:text-fg">
             Accuracy
           </Link>
+          <Link href="/chess-move-classifications" className="hover:text-fg">
+            Move classifications
+          </Link>
+          <Link href="/great-move" className="hover:text-fg">
+            Great moves
+          </Link>
+          <Link href="/blunder-mistake-inaccuracy" className="hover:text-fg">
+            Blunders &amp; mistakes
+          </Link>
+          <Link href="/miss-in-chess" className="hover:text-fg">
+            Misses
+          </Link>
+          <Link href="/game-rating" className="hover:text-fg">
+            Game rating
+          </Link>
           <a href={APK_URL} className="hover:text-fg">
             Android APK
           </a>

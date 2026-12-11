@@ -13,6 +13,11 @@ const GUIDES = [
   ["/how-to-review-a-chess-game", "How to review a chess game"],
   ["/brilliant-move", "What makes a move brilliant"],
   ["/chess-accuracy", "How chess accuracy works"],
+  ["/chess-move-classifications", "Move classifications"],
+  ["/great-move", "What is a great move"],
+  ["/blunder-mistake-inaccuracy", "Inaccuracy vs mistake vs blunder"],
+  ["/miss-in-chess", "What is a miss"],
+  ["/game-rating", "Game rating"],
 ] as const;
 
 type Props = { path: string; title: string; description: string; modified: string; updated: string; type?: "TechArticle" | "WebPage"; children: ReactNode };
