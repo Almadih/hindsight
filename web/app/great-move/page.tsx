@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArticleShell, A, H2, P, SECTION } from "@/components/ArticleShell";
 import { BadgeIcon } from "@/components/BadgeIcon";
+import { Board } from "@/components/Board";
+import { DEMO } from "@/lib/demo-game";
 import { BADGE } from "@/lib/review";
 import { pageMeta } from "@/lib/site";
 
@@ -20,6 +22,11 @@ const COMPARISON = [
   ["Brilliant (!!)", "Best (or within 1.5%)", "Under 5%", "Sound piece sacrifice; position not already won"],
   ["Best", "Best", "0%", "Engine's top choice; other moves may be nearly as good"],
 ] as const;
+
+// "7. Qb3", as the homepage writes moves.
+const num = (m: { ply: number; color: string; san: string }) => `${Math.ceil(m.ply / 2)}.${m.color === "black" ? ".." : ""} ${m.san}`;
+
+const GREAT = DEMO.moves.find((m) => m.badge === "great");
 
 export default function GreatMove() {
   return (
@@ -135,6 +142,30 @@ export default function GreatMove() {
           The engine checks Brilliant before Great. A move that is both the only good move and a sound piece sacrifice is marked Brilliant.
         </p>
       </section>
+
+      {GREAT && (
+        <section className={SECTION}>
+          <h2 className={H2}>An example: Morphy&rsquo;s {num(GREAT)}</h2>
+          <div className="mt-8 grid gap-10 lg:grid-cols-[360px_minmax(0,1fr)]">
+            <div className="w-full max-w-[360px]">
+              <Board id="great-example" fen={GREAT.fen} move={GREAT} flipped={false} />
+            </div>
+            <div>
+              <p className={`${P} mt-0 flex items-center gap-3`}>
+                <BadgeIcon badge="great" size={28} />
+                <span>
+                  <strong className="text-fg">{BADGE.great.label}:</strong> {num(GREAT)}
+                </span>
+              </p>
+              <p className={P}>
+                In the Opera Game (Morphy, Paris 1858), Black&rsquo;s previous move left two weak points. White&rsquo;s queen goes to b3 and hits both b7 and
+                f7. White goes from {GREAT.wBefore}% to {GREAT.wAfter}% winning chances, and no other move keeps that edge, so Hindsight marks it{" "}
+                {BADGE.great.label}.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className={SECTION}>
         <h2 className={H2}>How to find your own great moves</h2>

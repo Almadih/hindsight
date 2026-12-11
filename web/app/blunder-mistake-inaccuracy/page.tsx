@@ -33,9 +33,9 @@ const byPly = (ply: number) => {
 };
 
 export default function BlunderMistakeInaccuracy() {
-  const inaccuracy = byPly(6);
+  const inaccuracy = byPly(8);
   const mistake = byPly(18);
-  const inaccuracy2 = byPly(20);
+  const inaccuracy2 = byPly(24);
 
   return (
     <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-11" updated="December 2026">

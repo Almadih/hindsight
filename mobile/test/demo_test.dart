@@ -5,7 +5,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('bundled demo report is a complete review of the Opera Game', () async {
     final r = await loadDemoReport();
-    expect(r.hash, 'a720b689d4ac85054c99950fc911cc6e77aab9ddd1795e61a476e50718c6b89a');
+    expect(r.hash, 'e20fde34875947dbe44bc7d9ea6b1342faba1bf846db154fea57a59c2a762a0f');
     expect(r.opening, isNotNull);
     expect(r.opening, isNot(matches(RegExp(r'^[A-E]\d\d '))));
     expect(r.moves.length, 33);

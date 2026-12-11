@@ -1,18 +1,19 @@
 // A real Hindsight review of the Opera Game (Morphy, Paris 1858), copied from the live API so the landing page
-// can replay it without running an engine. Regenerate by re-fetching POST /api/analyze for the same PGN.
+// can replay it without running an engine. Regenerate by re-fetching POST /api/analyze for the same PGN
+// (analysis version 9: local Stockfish 19, depth 18, MultiPV 2, the evals posted to the live API).
 import type { ReviewMove, WhiteEval } from "./types";
 
 type DemoMove = Pick<ReviewMove, "ply" | "color" | "san" | "uci" | "fen" | "badge" | "wBefore" | "wAfter" | "evalWhite" | "mateWhite" | "bestUci" | "coach">;
 
 export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: number; black: number }; moves: DemoMove[] } = {
- "opening": "Philidor Defense",
+ "opening": "Philidor Defense: Albin-Blackburne Gambit",
  "start": {
-  "evalWhite": 0.28,
+  "evalWhite": 0.31,
   "mateWhite": null
  },
  "accuracy": {
-  "white": 96.2,
-  "black": 76.6
+  "white": 96.4,
+  "black": 77.6
  },
  "moves": [
   {
@@ -22,11 +23,11 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "e2e4",
    "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
    "badge": "book",
-   "wBefore": 52.6,
-   "wAfter": 52.3,
-   "evalWhite": 0.25,
+   "wBefore": 52.9,
+   "wAfter": 52.5,
+   "evalWhite": 0.27,
    "mateWhite": null,
-   "bestUci": "e2e4",
+   "bestUci": "d2d4",
    "coach": null
   },
   {
@@ -36,9 +37,9 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "e7e5",
    "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
    "badge": "book",
-   "wBefore": 47.7,
-   "wAfter": 48.3,
-   "evalWhite": 0.19,
+   "wBefore": 47.5,
+   "wAfter": 47.4,
+   "evalWhite": 0.28,
    "mateWhite": null,
    "bestUci": "e7e5",
    "coach": null
@@ -50,9 +51,9 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "g1f3",
    "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
    "badge": "book",
-   "wBefore": 51.7,
-   "wAfter": 52.9,
-   "evalWhite": 0.31,
+   "wBefore": 52.6,
+   "wAfter": 52.6,
+   "evalWhite": 0.28,
    "mateWhite": null,
    "bestUci": "g1f3",
    "coach": null
@@ -64,9 +65,9 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "d7d6",
    "fen": "rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3",
    "badge": "book",
-   "wBefore": 47.1,
-   "wAfter": 44.9,
-   "evalWhite": 0.56,
+   "wBefore": 47.4,
+   "wAfter": 44.6,
+   "evalWhite": 0.59,
    "mateWhite": null,
    "bestUci": "b8c6",
    "coach": null
@@ -78,9 +79,9 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "d2d4",
    "fen": "rnbqkbnr/ppp2ppp/3p4/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 3",
    "badge": "book",
-   "wBefore": 55.1,
-   "wAfter": 54.2,
-   "evalWhite": 0.46,
+   "wBefore": 55.4,
+   "wAfter": 55.7,
+   "evalWhite": 0.62,
    "mateWhite": null,
    "bestUci": "d2d4",
    "coach": null
@@ -91,10 +92,10 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "san": "Bg4",
    "uci": "c8g4",
    "fen": "rn1qkbnr/ppp2ppp/3p4/4p3/3PP1b1/5N2/PPP2PPP/RNBQKB1R w KQkq - 1 4",
-   "badge": "inaccuracy",
-   "wBefore": 45.8,
-   "wAfter": 40.5,
-   "evalWhite": 1.04,
+   "badge": "book",
+   "wBefore": 44.3,
+   "wAfter": 40.0,
+   "evalWhite": 1.1,
    "mateWhite": null,
    "bestUci": "g8f6",
    "coach": null
@@ -105,10 +106,10 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "san": "dxe5",
    "uci": "d4e5",
    "fen": "rn1qkbnr/ppp2ppp/3p4/4P3/4P1b1/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 4",
-   "badge": "best",
-   "wBefore": 59.5,
-   "wAfter": 59.6,
-   "evalWhite": 1.06,
+   "badge": "book",
+   "wBefore": 60.0,
+   "wAfter": 58.2,
+   "evalWhite": 0.9,
    "mateWhite": null,
    "bestUci": "c1e3",
    "coach": null
@@ -119,13 +120,13 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "san": "Bxf3",
    "uci": "g4f3",
    "fen": "rn1qkbnr/ppp2ppp/3p4/4P3/4P3/5b2/PPP2PPP/RNBQKB1R w KQkq - 0 5",
-   "badge": "good",
-   "wBefore": 40.4,
-   "wAfter": 37.2,
-   "evalWhite": 1.42,
+   "badge": "inaccuracy",
+   "wBefore": 41.8,
+   "wAfter": 36.4,
+   "evalWhite": 1.52,
    "mateWhite": null,
    "bestUci": "b8c6",
-   "coach": null
+   "coach": "Nc6 develops the knight to c6."
   },
   {
    "ply": 9,
@@ -134,9 +135,9 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "d1f3",
    "fen": "rn1qkbnr/ppp2ppp/3p4/4P3/4P3/5Q2/PPP2PPP/RNB1KB1R b KQkq - 0 5",
    "badge": "best",
-   "wBefore": 62.8,
-   "wAfter": 64.1,
-   "evalWhite": 1.58,
+   "wBefore": 63.6,
+   "wAfter": 65.3,
+   "evalWhite": 1.72,
    "mateWhite": null,
    "bestUci": "d1f3",
    "coach": null
@@ -148,9 +149,9 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "d6e5",
    "fen": "rn1qkbnr/ppp2ppp/8/4p3/4P3/5Q2/PPP2PPP/RNB1KB1R w KQkq - 0 6",
    "badge": "best",
-   "wBefore": 35.9,
-   "wAfter": 36.0,
-   "evalWhite": 1.56,
+   "wBefore": 34.7,
+   "wAfter": 34.3,
+   "evalWhite": 1.77,
    "mateWhite": null,
    "bestUci": "d6e5",
    "coach": null
@@ -161,10 +162,10 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "san": "Bc4",
    "uci": "f1c4",
    "fen": "rn1qkbnr/ppp2ppp/8/4p3/2B1P3/5Q2/PPP2PPP/RNB1K2R b KQkq - 1 6",
-   "badge": "excellent",
-   "wBefore": 64.0,
-   "wAfter": 62.1,
-   "evalWhite": 1.34,
+   "badge": "good",
+   "wBefore": 65.7,
+   "wAfter": 60.9,
+   "evalWhite": 1.2,
    "mateWhite": null,
    "bestUci": "f3b3",
    "coach": null
@@ -176,12 +177,12 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "g8f6",
    "fen": "rn1qkb1r/ppp2ppp/5n2/4p3/2B1P3/5Q2/PPP2PPP/RNB1K2R w KQkq - 2 7",
    "badge": "mistake",
-   "wBefore": 37.9,
-   "wAfter": 26.6,
-   "evalWhite": 2.75,
+   "wBefore": 39.1,
+   "wAfter": 24.4,
+   "evalWhite": 3.07,
    "mateWhite": null,
-   "bestUci": "d8d7",
-   "coach": "Duke Karl / Count Isouard's Nf6 does not prepare to develop other pieces, while Qd7 would have done so."
+   "bestUci": "d8f6",
+   "coach": "It allows Qb3, winning a pawn."
   },
   {
    "ply": 13,
@@ -189,13 +190,13 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "san": "Qb3",
    "uci": "f3b3",
    "fen": "rn1qkb1r/ppp2ppp/5n2/4p3/2B1P3/1Q6/PPP2PPP/RNB1K2R b KQkq - 3 7",
-   "badge": "best",
-   "wBefore": 73.4,
-   "wAfter": 70.5,
-   "evalWhite": 2.36,
+   "badge": "great",
+   "wBefore": 75.6,
+   "wAfter": 77.0,
+   "evalWhite": 3.28,
    "mateWhite": null,
    "bestUci": "f3b3",
-   "coach": null
+   "coach": "The best answer is Bc5."
   },
   {
    "ply": 14,
@@ -203,10 +204,10 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "san": "Qe7",
    "uci": "d8e7",
    "fen": "rn2kb1r/ppp1qppp/5n2/4p3/2B1P3/1Q6/PPP2PPP/RNB1K2R w KQkq - 4 8",
-   "badge": "good",
-   "wBefore": 29.5,
-   "wAfter": 24.8,
-   "evalWhite": 3.01,
+   "badge": "best",
+   "wBefore": 23.0,
+   "wAfter": 24.1,
+   "evalWhite": 3.12,
    "mateWhite": null,
    "bestUci": "f8c5",
    "coach": null
@@ -217,10 +218,10 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "san": "Nc3",
    "uci": "b1c3",
    "fen": "rn2kb1r/ppp1qppp/5n2/4p3/2B1P3/1QN5/PPP2PPP/R1B1K2R b KQkq - 5 8",
-   "badge": "best",
-   "wBefore": 75.2,
-   "wAfter": 74.2,
-   "evalWhite": 2.87,
+   "badge": "excellent",
+   "wBefore": 75.9,
+   "wAfter": 74.8,
+   "evalWhite": 2.96,
    "mateWhite": null,
    "bestUci": "b3b7",
    "coach": null
@@ -232,9 +233,9 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "c7c6",
    "fen": "rn2kb1r/pp2qppp/2p2n2/4p3/2B1P3/1QN5/PPP2PPP/R1B1K2R w KQkq - 0 9",
    "badge": "best",
-   "wBefore": 25.8,
-   "wAfter": 28.9,
-   "evalWhite": 2.45,
+   "wBefore": 25.2,
+   "wAfter": 26.7,
+   "evalWhite": 2.74,
    "mateWhite": null,
    "bestUci": "c7c6",
    "coach": null
@@ -246,9 +247,9 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "c1g5",
    "fen": "rn2kb1r/pp2qppp/2p2n2/4p1B1/2B1P3/1QN5/PPP2PPP/R3K2R b KQkq - 1 9",
    "badge": "best",
-   "wBefore": 71.1,
-   "wAfter": 71.6,
-   "evalWhite": 2.51,
+   "wBefore": 73.3,
+   "wAfter": 73.6,
+   "evalWhite": 2.79,
    "mateWhite": null,
    "bestUci": "c1g5",
    "coach": null
@@ -260,12 +261,12 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "b7b5",
    "fen": "rn2kb1r/p3qppp/2p2n2/1p2p1B1/2B1P3/1QN5/PPP2PPP/R3K2R w KQkq - 0 10",
    "badge": "mistake",
-   "wBefore": 28.4,
-   "wAfter": 15.8,
-   "evalWhite": 4.54,
+   "wBefore": 26.4,
+   "wAfter": 12.4,
+   "evalWhite": 5.31,
    "mateWhite": null,
-   "bestUci": "b8a6",
-   "coach": "Duke Karl / Count Isouard's b5 allows Paul Morphy's Nxb5, winning the pawn on b5."
+   "bestUci": "e8d8",
+   "coach": "Kd8 was stronger."
   },
   {
    "ply": 19,
@@ -274,12 +275,12 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "c3b5",
    "fen": "rn2kb1r/p3qppp/2p2n2/1N2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R b KQkq - 0 10",
    "badge": "brilliant",
-   "wBefore": 84.2,
-   "wAfter": 84.2,
-   "evalWhite": 4.54,
+   "wBefore": 87.6,
+   "wAfter": 88.2,
+   "evalWhite": 5.46,
    "mateWhite": null,
    "bestUci": "c3b5",
-   "coach": "Paul Morphy's Nxb5 wins the pawn and offers material, expecting a response like Qb4+."
+   "coach": "Nxb5 offers material. Nxb5 defends the bishop on c4. The best answer is Qb4+."
   },
   {
    "ply": 20,
@@ -287,13 +288,13 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "san": "cxb5",
    "uci": "c6b5",
    "fen": "rn2kb1r/p3qppp/5n2/1p2p1B1/2B1P3/1Q6/PPP2PPP/R3K2R w KQkq - 0 11",
-   "badge": "inaccuracy",
-   "wBefore": 15.8,
-   "wAfter": 10.1,
-   "evalWhite": 5.94,
+   "badge": "mistake",
+   "wBefore": 11.8,
+   "wAfter": 5.9,
+   "evalWhite": 7.52,
    "mateWhite": null,
    "bestUci": "e7b4",
-   "coach": null
+   "coach": "Qb4+ would have won material."
   },
   {
    "ply": 21,
@@ -302,9 +303,9 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "c4b5",
    "fen": "rn2kb1r/p3qppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/R3K2R b KQkq - 0 11",
    "badge": "best",
-   "wBefore": 89.9,
-   "wAfter": 93.1,
-   "evalWhite": 7.08,
+   "wBefore": 94.1,
+   "wAfter": 95.0,
+   "evalWhite": 8.0,
    "mateWhite": null,
    "bestUci": "c4b5",
    "coach": null
@@ -316,11 +317,11 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "b8d7",
    "fen": "r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/R3K2R w KQkq - 1 12",
    "badge": "best",
-   "wBefore": 6.9,
-   "wAfter": 8.4,
-   "evalWhite": 6.5,
+   "wBefore": 5.0,
+   "wAfter": 4.9,
+   "evalWhite": 8.05,
    "mateWhite": null,
-   "bestUci": "e8d8",
+   "bestUci": "b8d7",
    "coach": null
   },
   {
@@ -330,9 +331,9 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "e1c1",
    "fen": "r3kb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR3R b kq - 2 12",
    "badge": "best",
-   "wBefore": 91.6,
-   "wAfter": 93.0,
-   "evalWhite": 7.01,
+   "wBefore": 95.1,
+   "wAfter": 94.7,
+   "evalWhite": 7.82,
    "mateWhite": null,
    "bestUci": "e1c1",
    "coach": null
@@ -343,12 +344,12 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "san": "Rd8",
    "uci": "a8d8",
    "fen": "3rkb1r/p2nqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR3R w k - 3 13",
-   "badge": "best",
-   "wBefore": 7.0,
-   "wAfter": 7.1,
-   "evalWhite": 6.99,
+   "badge": "inaccuracy",
+   "wBefore": 5.3,
+   "wAfter": 4.3,
+   "evalWhite": 8.42,
    "mateWhite": null,
-   "bestUci": "a8b8",
+   "bestUci": "e7c5",
    "coach": null
   },
   {
@@ -358,9 +359,9 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "d1d7",
    "fen": "3rkb1r/p2Rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2K4R b k - 0 13",
    "badge": "best",
-   "wBefore": 92.9,
-   "wAfter": 93.9,
-   "evalWhite": 7.41,
+   "wBefore": 95.7,
+   "wAfter": 95.9,
+   "evalWhite": 8.57,
    "mateWhite": null,
    "bestUci": "d1d7",
    "coach": null
@@ -371,10 +372,10 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "san": "Rxd7",
    "uci": "d8d7",
    "fen": "4kb1r/p2rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2K4R w k - 0 14",
-   "badge": "best",
-   "wBefore": 6.1,
-   "wAfter": 6.3,
-   "evalWhite": 7.33,
+   "badge": "excellent",
+   "wBefore": 4.1,
+   "wAfter": 4.4,
+   "evalWhite": 8.37,
    "mateWhite": null,
    "bestUci": "f6d7",
    "coach": null
@@ -386,9 +387,9 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "h1d1",
    "fen": "4kb1r/p2rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 b k - 1 14",
    "badge": "best",
-   "wBefore": 93.7,
-   "wAfter": 94.6,
-   "evalWhite": 7.75,
+   "wBefore": 95.6,
+   "wAfter": 96.5,
+   "evalWhite": 9.0,
    "mateWhite": null,
    "bestUci": "h1d1",
    "coach": null
@@ -399,12 +400,12 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "san": "Qe6",
    "uci": "e7e6",
    "fen": "4kb1r/p2r1ppp/4qn2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 2 15",
-   "badge": "good",
-   "wBefore": 5.4,
-   "wAfter": 1.5,
-   "evalWhite": 11.33,
+   "badge": "inaccuracy",
+   "wBefore": 3.5,
+   "wAfter": 2.6,
+   "evalWhite": 9.89,
    "mateWhite": null,
-   "bestUci": "e7b4",
+   "bestUci": "e7d6",
    "coach": null
   },
   {
@@ -414,9 +415,9 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "uci": "b5d7",
    "fen": "4kb1r/p2B1ppp/4qn2/4p1B1/4P3/1Q6/PPP2PPP/2KR4 b k - 0 15",
    "badge": "best",
-   "wBefore": 98.5,
-   "wAfter": 98.4,
-   "evalWhite": 11.27,
+   "wBefore": 97.4,
+   "wAfter": 97.4,
+   "evalWhite": 9.85,
    "mateWhite": null,
    "bestUci": "b5d7",
    "coach": null
@@ -427,13 +428,13 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "san": "Nxd7",
    "uci": "f6d7",
    "fen": "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16",
-   "badge": "blunder",
-   "wBefore": 1.6,
+   "badge": "excellent",
+   "wBefore": 2.6,
    "wAfter": 0.0,
    "evalWhite": 99.8,
    "mateWhite": 2,
    "bestUci": "e6d7",
-   "coach": "Duke Karl / Count Isouard's Nxd7 allows Paul Morphy to play Qb8+ next, starting a sequence that leads to mate."
+   "coach": null
   },
   {
    "ply": 31,
@@ -441,13 +442,13 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "san": "Qb8+",
    "uci": "b3b8",
    "fen": "1Q2kb1r/p2n1ppp/4q3/4p1B1/4P3/8/PPP2PPP/2KR4 b k - 1 16",
-   "badge": "best",
+   "badge": "brilliant",
    "wBefore": 100.0,
    "wAfter": 100.0,
    "evalWhite": 99.9,
    "mateWhite": 1,
    "bestUci": "b3b8",
-   "coach": null
+   "coach": "Qb8+ offers material. It forces mate in 1. The best answer is Nxb8."
   },
   {
    "ply": 32,
@@ -469,13 +470,13 @@ export const DEMO: { opening: string; start: WhiteEval; accuracy: { white: numbe
    "san": "Rd8#",
    "uci": "d1d8",
    "fen": "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17",
-   "badge": "great",
+   "badge": "best",
    "wBefore": 100.0,
    "wAfter": 100.0,
    "evalWhite": 100.0,
    "mateWhite": 0,
    "bestUci": "d1d8",
-   "coach": "Paul Morphy's Rd8# delivers checkmate."
+   "coach": null
   }
  ]
 };
