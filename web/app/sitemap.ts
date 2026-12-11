@@ -7,7 +7,7 @@ export const dynamic = "force-static";
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${SITE}/`, lastModified: "2026-12-11" },
-    { url: `${SITE}/how-it-works`, lastModified: "2026-11-23" },
+    { url: `${SITE}/how-it-works`, lastModified: "2026-12-11" },
     { url: `${SITE}/how-to-review-a-chess-game`, lastModified: "2026-12-03" },
     { url: `${SITE}/brilliant-move`, lastModified: "2026-12-11" },
     { url: `${SITE}/chess-accuracy`, lastModified: "2026-12-03" },

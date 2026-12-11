@@ -1,25 +1,25 @@
 // Tells IndexNow (Bing, Yandex, Naver, Seznam, Yep, Amazon) which sitemap pages changed in this deploy.
-// Usage: node scripts/indexnow.mjs <live-sitemap-before-deploy.xml> <new-sitemap.xml>
+// Usage: node scripts/indexnow.mjs <sitemap.ts before this push> <sitemap.ts now>
+// Diffs app/sitemap.ts from git, not the live sitemap.xml: Cloudflare answers 403 to GitHub runners.
 import { readFileSync } from "node:fs";
 
 const HOST = "hindsight.almadih.dev";
 const KEY = "ac4f8523c6e9adec0a693b00ef093978"; // must match public/<KEY>.txt
 
-/** Map of <loc> to <lastmod> ("" if none). */
-export function parseSitemap(xml) {
+/** Map of page URL to lastModified, read from app/sitemap.ts entries like { url: `${SITE}/x`, lastModified: "2026-12-11" }. */
+export function parseSitemap(src) {
   const map = new Map();
-  for (const [, body] of xml.matchAll(/<url>([\s\S]*?)<\/url>/g)) {
-    const loc = body.match(/<loc>\s*(.*?)\s*<\/loc>/)?.[1];
-    if (loc) map.set(loc, body.match(/<lastmod>\s*(.*?)\s*<\/lastmod>/)?.[1] ?? "");
+  for (const [, path, mod] of src.matchAll(/url:\s*`\$\{SITE\}([^`]*)`\s*,\s*lastModified:\s*"([^"]*)"/g)) {
+    map.set(`https://${HOST}${path}`, mod);
   }
   return map;
 }
 
-/** Pages added, with a changed lastmod, or removed. Empty when the old sitemap is unreadable. */
-export function changedUrls(oldXml, newXml) {
-  const before = parseSitemap(oldXml);
-  if (before.size === 0) return []; // never mass-submit the whole site if the live fetch failed
-  const after = parseSitemap(newXml);
+/** Pages added, with a changed lastmod, or removed. Empty when the old sitemap.ts is unreadable. */
+export function changedUrls(oldSrc, newSrc) {
+  const before = parseSitemap(oldSrc);
+  if (before.size === 0) return []; // never mass-submit the whole site if the old version is missing
+  const after = parseSitemap(newSrc);
   const changed = [...after].filter(([loc, mod]) => before.get(loc) !== mod).map(([loc]) => loc);
   const removed = [...before.keys()].filter((loc) => !after.has(loc));
   return [...changed, ...removed];

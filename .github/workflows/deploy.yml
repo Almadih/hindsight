@@ -30,10 +30,6 @@ jobs:
         working-directory: api
         run: uv sync && uv run pytest -q
 
-      # Snapshot the live sitemap before deploying, so IndexNow gets only the pages this deploy changed.
-      - name: Fetch live sitemap
-        run: curl -fsS https://hindsight.almadih.dev/sitemap.xml -o "$RUNNER_TEMP/live-sitemap.xml" || true
-
       - name: Build web
         working-directory: web
         run: npm ci && npm run build
@@ -47,7 +43,12 @@ jobs:
         working-directory: api
         run: uv run pywrangler deploy
 
+      # Submits pages whose sitemap.ts date changed since the commit before this push (none on a manual run).
       - name: Notify IndexNow
         continue-on-error: true
         working-directory: web
-        run: node scripts/indexnow.mjs "$RUNNER_TEMP/live-sitemap.xml" out/sitemap.xml
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git fetch -q --depth=1 origin "$BEFORE" && git show "$BEFORE:web/app/sitemap.ts" > "$RUNNER_TEMP/old-sitemap.ts" || true
+          node scripts/indexnow.mjs "$RUNNER_TEMP/old-sitemap.ts" app/sitemap.ts
