@@ -60,6 +60,17 @@ RESPONSE_FORMAT = {
 }
 
 
+
+def _response_format(n: int) -> dict:
+    """RESPONSE_FORMAT requiring exactly one comment per key move.
+
+    Workers AI routes JSON-schema requests to a constrained model that stops at the shortest valid reply,
+    so without minItems it answers {"comments": []} and every review falls back to fact-based notes.
+    """
+    schema = json.loads(json.dumps(RESPONSE_FORMAT))
+    schema["json_schema"]["properties"]["comments"].update(minItems=n, maxItems=n)
+    return schema
+
 def key_moves(moves: list[dict]) -> list[dict]:
     """The most instructive moves, prioritized by badge and win-chance swing, capped and returned in game order."""
     picked = sorted(
@@ -385,7 +396,7 @@ async def add_coach(report: dict, run_ai) -> None:
             MODEL,
             {
                 "messages": build_messages(report, moves, briefs=briefs),
-                "response_format": RESPONSE_FORMAT,
+                "response_format": _response_format(len(moves)),
                 "max_tokens": MAX_TOKENS,
                 "temperature": 0.4,
             },

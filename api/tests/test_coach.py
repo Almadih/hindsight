@@ -45,6 +45,8 @@ def test_add_coach_uses_ai_text():
 
     async def fake_ai(model, inputs):
         assert "[id 18]" in inputs["messages"][1]["content"]
+        comments = inputs["response_format"]["json_schema"]["properties"]["comments"]
+        assert comments["minItems"] == comments["maxItems"] == 1  # one key move; an empty list is not a valid reply
         return {"response": {"comments": [{"ply": 18, "comment": "A's Nf6 drops a pawn."}]}}
 
     asyncio.run(add_coach(r, fake_ai))
