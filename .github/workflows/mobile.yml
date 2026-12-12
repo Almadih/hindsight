@@ -78,7 +78,7 @@ jobs:
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
           RELEASE_VERSION: ${{ inputs.release_version }}
-        run: shorebird patch android --release-version="$RELEASE_VERSION" --allow-asset-diffs --no-confirm
+        run: shorebird patch android --release-version="$RELEASE_VERSION" --track=stable --allow-asset-diffs --no-confirm
 
       - name: Build release AAB with Shorebird
         if: github.event_name == 'push'
