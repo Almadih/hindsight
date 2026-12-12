@@ -3,9 +3,10 @@
 import { Chess } from "chess.js";
 import { useEffect, useRef, useState } from "react";
 import { mySide } from "@/lib/me";
-import { canRetry, capturedPieces, decidingMoments, followUpLine, isGoodRetry, materialDiff } from "@/lib/review";
+import { analyzePositions, type PositionEval } from "@/lib/engine/pool";
+import { canRetry, capturedPieces, decidingMoments, followUpLine, isGoodRetry, materialDiff, positionWhiteEval, sidelineBadge, uciToSan } from "@/lib/review";
 import { playMove, primeSounds } from "@/lib/sfx";
-import type { Report, Side } from "@/lib/types";
+import type { Badge, Report, Side, WhiteEval } from "@/lib/types";
 import { Board } from "./Board";
 import { EvalBar } from "./EvalBar";
 import { EvalGraph } from "./EvalGraph";
@@ -68,6 +69,10 @@ export function Review({ report, startFen, shared, shareUrl, initialPly, onReana
   }, [sound]);
   // Plies whose retry you solved: they stay revealed and the card says so.
   const [solved, setSolved] = useState<ReadonlySet<number>>(new Set());
+  // Sideline engine results by FEN. No AbortSignal on these searches: aborting terminates the warm engine pool.
+  const [evals, setEvals] = useState<ReadonlyMap<string, PositionEval>>(new Map());
+  const [failedFens, setFailedFens] = useState<ReadonlySet<string>>(new Set());
+  const asked = useRef(new Set<string>());
   const last = report.moves.length;
   const { moments, mine } = decidingMoments(report.moves, me);
   const momentPlies = moments.map((m) => m.ply);
@@ -88,6 +93,14 @@ export function Review({ report, startFen, shared, shareUrl, initialPly, onReana
     setPly(Math.max(0, Math.min(last, p)));
     setTab("moves");
     showBoard();
+  };
+  // In a sideline the arrows walk its moves and leave it before its first; elsewhere they walk the game.
+  const stepBy = (d: number) => {
+    if (mode.kind !== "sideline") return go(ply + d);
+    const index = mode.index + d;
+    if (index < 0) return go(mode.from);
+    setPicked(null);
+    setMode({ ...mode, index: Math.min(index, mode.fens.length - 1) });
   };
   // Next/Previous walk the key moments only; after the last one the review ends on a recap.
   const nextMoment = mode.kind === "end" ? undefined : momentPlies.find((p) => p > ply);
@@ -112,14 +125,14 @@ export function Review({ report, startFen, shared, shareUrl, initialPly, onReana
       const key = e.key.toLowerCase();
       if (step !== undefined) {
         e.preventDefault();
-        go(ply + step);
+        stepBy(step);
       } else if (key === "n") toNext();
       else if (key === "p") toPrev();
       else if (key === "f") setFlipped((f) => !f);
       else if (key === "s") toggleSound();
       else if (e.key === "Escape" && mode.kind !== "game") {
         setPicked(null);
-        if (mode.kind !== "end") setRevealed(true);
+        if (mode.kind === "line" || mode.kind === "retry") setRevealed(true);
         setMode(GAME);
       }
     };
@@ -156,7 +169,7 @@ export function Review({ report, startFen, shared, shareUrl, initialPly, onReana
       if (san) playMove({ san });
     }
   }, [sound, mode]);
-  const fen = mode.kind === "line" ? mode.fens[mode.index] : mode.kind === "retry" ? mode.fen : (move?.fen ?? startFen);
+  const fen = mode.kind === "line" || mode.kind === "sideline" ? mode.fens[mode.index] : mode.kind === "retry" ? mode.fen : (move?.fen ?? startFen);
   const { headers } = report;
   const names: Record<Side, string> = { white: headers.White || "White", black: headers.Black || "Black" };
   const ratings: Record<Side, string | undefined> = { white: headers.WhiteElo, black: headers.BlackElo };
@@ -192,16 +205,74 @@ export function Review({ report, startFen, shared, shareUrl, initialPly, onReana
     if (sound) playMove({ san: played.san });
     return ok;
   };
+  // Any legal move on the review board: the game's next move steps forward, anything else opens or extends a sideline.
+  const playOnBoard = (from: string, to: string): boolean => {
+    if (mode.kind !== "game" && mode.kind !== "sideline") return false;
+    const chess = new Chess(fen);
+    let played;
+    try {
+      played = chess.move({ from, to, promotion: "q" }); // shortcut: always queen, add a picker if asked
+    } catch {
+      return false;
+    }
+    setPicked(null);
+    const gameNext = report.moves[mode.kind === "game" ? ply : mode.from]?.uci;
+    if (played.lan === gameNext && (mode.kind === "game" || mode.index === 0)) {
+      go((mode.kind === "game" ? ply : mode.from) + 1);
+      return true;
+    }
+    if (mode.kind === "game") {
+      setMode({ kind: "sideline", from: ply, fens: [fen, chess.fen()], sans: [played.san], ucis: [played.lan], index: 1 });
+    } else if (mode.ucis[mode.index] === played.lan) {
+      setMode({ ...mode, index: mode.index + 1 });
+    } else {
+      const i = mode.index;
+      setMode({ ...mode, fens: [...mode.fens.slice(0, i + 1), chess.fen()], sans: [...mode.sans.slice(0, i), played.san], ucis: [...mode.ucis.slice(0, i), played.lan], index: i + 1 });
+    }
+    setTab("moves");
+    if (sound) playMove({ san: played.san });
+    return true;
+  };
   // Tap-to-move for phones and keyboards: tap your piece, then its destination.
   const tapSquare = (square: string) => {
-    if (mode.kind !== "retry" || mode.feedback?.ok) return;
-    const piece = new Chess(mode.fen).get(square as Parameters<Chess["get"]>[0]);
-    const mine = piece && piece.color === mode.fen.split(" ")[1];
+    if (mode.kind === "retry" ? mode.feedback?.ok : mode.kind !== "game" && mode.kind !== "sideline") return;
+    const piece = new Chess(fen).get(square as Parameters<Chess["get"]>[0]);
+    const mine = piece && piece.color === fen.split(" ")[1];
     if (picked && !mine) {
       setPicked(null);
-      tryMove(picked, square);
+      if (mode.kind === "retry") tryMove(picked, square);
+      else playOnBoard(picked, square);
     } else setPicked(mine ? square : null);
   };
+
+  // Check each new sideline position with a quick search; the pool queues them and late results stay cached.
+  useEffect(() => {
+    if (mode.kind !== "sideline") return;
+    for (const f of mode.fens) {
+      if (asked.current.has(f)) continue;
+      asked.current.add(f);
+      analyzePositions([f], { quality: "quick", multiPv: 1 })
+        .then(([ev]) => setEvals((m) => new Map(m).set(f, ev)))
+        .catch(() => setFailedFens((s) => new Set(s).add(f)));
+    }
+  }, [mode]);
+
+  // The engine's take on the sideline move just played; null while it is still thinking.
+  let verdict: { badge: Badge; best: string | null; ev: WhiteEval } | null = null;
+  let sidelineFailed = false;
+  if (mode.kind === "sideline" && mode.index > 0) {
+    const [prev, cur] = [mode.fens[mode.index - 1], mode.fens[mode.index]];
+    const before = evals.get(prev);
+    const after = evals.get(cur);
+    sidelineFailed = failedFens.has(prev) || failedFens.has(cur);
+    if (before && after) {
+      const badge = sidelineBadge(before, after, mode.ucis[mode.index - 1]);
+      // Don't give away an open retry: the first reply to its position says how good it was, not what to play.
+      const open = mode.index === 1 && report.moves[mode.from] && canRetry(report.moves[mode.from]) && !solved.has(mode.from + 1);
+      const bestUci = before.lines[0]?.uci;
+      verdict = { badge, best: badge === "best" || open || !bestUci ? null : uciToSan(prev, bestUci), ev: positionWhiteEval(after) };
+    }
+  }
 
   // In game review, hide the best-move arrow on retryable errors until revealed or solved so the puzzle isn't spoiled.
   const onGame = mode.kind === "game" || mode.kind === "end";
@@ -213,7 +284,11 @@ export function Review({ report, startFen, shared, shareUrl, initialPly, onReana
         : move
       : mode.kind === "retry" && mode.feedback?.ok
         ? { ply: 10_000 + ply, san: mode.feedback.san, uci: mode.feedback.uci, badge: "best" as const, bestUci: null }
-        : null;
+        : mode.kind === "sideline" && verdict
+          ? { ply: 20_000 + mode.index, san: mode.sans[mode.index - 1], uci: mode.ucis[mode.index - 1], badge: verdict.badge, bestUci: null }
+          : null;
+  const interactive = mode.kind === "game" || mode.kind === "sideline" || mode.kind === "retry";
+  const sidelineEv = mode.kind === "sideline" && evals.get(fen) ? positionWhiteEval(evals.get(fen)) : null;
   const [top, bottom]: Side[] = flipped ? ["white", "black"] : ["black", "white"];
 
   // Swipe the board to step through moves on phones.
@@ -224,7 +299,7 @@ export function Review({ report, startFen, shared, shareUrl, initialPly, onReana
     if (!start || mode.kind === "retry") return;
     const dx = e.changedTouches[0].clientX - start.x;
     const dy = e.changedTouches[0].clientY - start.y;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > 1.5 * Math.abs(dy)) go(ply + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) > 48 && Math.abs(dx) > 1.5 * Math.abs(dy)) stepBy(dx < 0 ? 1 : -1);
   };
 
   const start = () => go(moments[0]?.ply ?? 1);
@@ -246,10 +321,10 @@ export function Review({ report, startFen, shared, shareUrl, initialPly, onReana
         </button>
       </div>
       <div className="grid grid-cols-[1fr_1fr_auto_auto] gap-1">
-        <button onClick={() => go(ply - 1)} aria-label="Previous move" title={titles ? "Previous move (←)" : undefined} className={navButton}>
+        <button onClick={() => stepBy(-1)} aria-label="Previous move" title={titles ? "Previous move (←)" : undefined} className={navButton}>
           <Icon name="prev" />
         </button>
-        <button onClick={() => go(ply + 1)} aria-label="Next move" title={titles ? "Next move (→)" : undefined} className={navButton}>
+        <button onClick={() => stepBy(1)} aria-label="Next move" title={titles ? "Next move (→)" : undefined} className={navButton}>
           <Icon name="next" />
         </button>
         <button onClick={() => setFlipped((f) => !f)} aria-label="Flip board" title={titles ? "Flip board (F)" : undefined} className={`${navButton} px-3`}>
@@ -274,24 +349,32 @@ export function Review({ report, startFen, shared, shareUrl, initialPly, onReana
         ref={boardRef}
         className="mx-auto scroll-mt-3 flex w-full max-w-[calc(100dvh-6rem)] flex-col gap-1.5 lg:self-center"
         aria-label="Board"
-        onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
+        // Dragging a piece must not also swipe through the game.
+        onTouchStart={(e) => (touch.current = (e.target as Element).closest("[data-piece]") ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY })}
         onTouchEnd={onTouchEnd}
       >
         <PlayerBar side={top} name={me === top ? `${names[top]} (you)` : names[top]} rating={ratings[top]} material={material} captured={captured[top]} />
         <div className="flex gap-2">
           {/* During a retry or an engine line the bar shows the position being explored, not the played move. */}
-          <EvalBar ev={onGame ? (move ?? report.start) : evalBefore} flipped={flipped} />
+          <EvalBar ev={sidelineEv ?? (onGame || mode.kind === "sideline" ? (move ?? report.start) : evalBefore)} flipped={flipped} />
           <div className="min-w-0 flex-1 shadow-[0_6px_24px_rgba(0,0,0,0.35)]">
             <Board
               fen={fen}
               flipped={flipped}
               move={boardMove}
-              onMove={mode.kind === "retry" ? tryMove : undefined}
-              onSquareClick={mode.kind === "retry" ? tapSquare : undefined}
+              onMove={mode.kind === "retry" ? tryMove : interactive ? playOnBoard : undefined}
+              onSquareClick={interactive ? tapSquare : undefined}
+              dimmed={mode.kind === "sideline"}
               // In a retry, mark the opponent's move you're answering.
-              lastUci={mode.kind === "retry" && !mode.feedback?.ok && ply > 1 ? report.moves[ply - 2].uci : undefined}
-              selected={mode.kind === "retry" ? picked : null}
-              fx={{ intensity: "subtle", prevFen: fenBefore }}
+              lastUci={
+                mode.kind === "retry" && !mode.feedback?.ok && ply > 1
+                  ? report.moves[ply - 2].uci
+                  : mode.kind === "sideline" && mode.index > 0 && !verdict
+                    ? mode.ucis[mode.index - 1]
+                    : undefined
+              }
+              selected={interactive ? picked : null}
+              fx={{ intensity: "subtle", prevFen: mode.kind === "sideline" ? mode.fens[Math.max(0, mode.index - 1)] : fenBefore }}
             />
           </div>
         </div>
@@ -383,12 +466,18 @@ export function Review({ report, startFen, shared, shareUrl, initialPly, onReana
                 onReveal={() => setRevealed(true)}
                 onFollowUp={followUp}
                 onRetry={retry}
+                verdict={verdict}
+                failed={sidelineFailed}
                 onExit={() => {
                   setPicked(null);
-                  setRevealed(true);
+                  if (mode.kind !== "sideline") setRevealed(true);
                   setMode(GAME);
                 }}
-                onLineStep={(index) => mode.kind === "line" && setMode({ ...mode, index, playing: index === 0 })}
+                onLineStep={(index) =>
+                  mode.kind === "line"
+                    ? setMode({ ...mode, index, playing: index === 0 })
+                    : mode.kind === "sideline" && (setPicked(null), setMode({ ...mode, index: Math.min(index, mode.fens.length - 1) }))
+                }
               />
               <MoveList moves={report.moves} ply={ply} onSelect={go} />
             </>

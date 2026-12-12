@@ -1,4 +1,5 @@
 import { Chess } from "chess.js";
+import type { PositionEval } from "./engine/pool";
 import type { Badge, ReviewMove, Side, WhiteEval } from "./types";
 
 /** Display order, best to worst. */
@@ -114,6 +115,34 @@ export const NOTABLE = new Set<Badge>(["brilliant", "great", "book", "inaccuracy
 export function whiteWinPct({ evalWhite, mateWhite }: WhiteEval): number {
   if (mateWhite !== null) return mateWhite > 0 || (mateWhite === 0 && evalWhite > 0) ? 100 : 0;
   return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * evalWhite * 100)) - 1);
+}
+
+/** Engine score for one position, from White's side. Checkmate has no lines: the side to move lost. */
+export function positionWhiteEval(ev: PositionEval | undefined): WhiteEval {
+  const best = ev?.lines[0];
+  if (!ev) return { evalWhite: 0, mateWhite: null };
+  const sign = ev.fen.split(" ")[1] === "w" ? 1 : -1;
+  if (!best) {
+    let mated = false;
+    try {
+      mated = new Chess(ev.fen).isCheckmate();
+    } catch {}
+    return mated ? { evalWhite: -sign * 100, mateWhite: 0 } : { evalWhite: 0, mateWhite: null };
+  }
+  if (best.mate !== undefined) return { evalWhite: sign * (best.mate > 0 ? 100 : -100), mateWhite: sign * best.mate };
+  return { evalWhite: (sign * (best.cp ?? 0)) / 100, mateWhite: null };
+}
+
+/** Verdict for a move played off the game: win% the mover gave up, same cutoffs as the end of api/src/review/classify.py. */
+export function sidelineBadge(before: PositionEval, after: PositionEval, uci: string): Badge {
+  const afterEval = positionWhiteEval(after);
+  if (uci === before.lines[0]?.uci || afterEval.mateWhite === 0) return "best";
+  // shortcut: no brilliant/great/miss/book or losing-position cp rules; port more of classify.py if users notice.
+  const white = before.fen.split(" ")[1] === "w";
+  const wb = whiteWinPct(positionWhiteEval(before));
+  const wa = whiteWinPct(afterEval);
+  const dw = white ? wb - wa : wa - wb;
+  return dw < 3 ? "excellent" : dw < 5 ? "good" : dw < 10 ? "inaccuracy" : dw < 28 ? "mistake" : "blunder";
 }
 
 export function formatEval({ evalWhite, mateWhite }: WhiteEval): string {

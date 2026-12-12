@@ -1,6 +1,6 @@
 import { Chess } from "chess.js";
 import { BADGE, badgeText, canRetry, describeEval, FORCED, formatEval, isForced, personalize, uciToSan } from "@/lib/review";
-import type { ReviewMove } from "@/lib/types";
+import type { Badge, ReviewMove, WhiteEval } from "@/lib/types";
 import { BadgeIcon } from "./BadgeIcon";
 
 /** What the board is showing: the game itself, the engine's line being played out, or a retry attempt. */
@@ -8,6 +8,7 @@ export type Mode =
   | { kind: "game" }
   | { kind: "line"; fens: string[]; sans: string[]; index: number; playing: boolean }
   | { kind: "retry"; fen: string; feedback: { ok: boolean; san: string; uci: string } | null }
+  | { kind: "sideline"; from: number; fens: string[]; sans: string[]; ucis: string[]; index: number }
   | { kind: "end" };
 
 const PIECE: Record<string, string> = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
@@ -25,6 +26,10 @@ type Props = {
   you: string | null;
   /** Set when this ply is one of the key moments: 1-based position and how many there are. */
   moment: { index: number; total: number } | null;
+  /** Sideline only: the engine's verdict on the move just played; null while it is still thinking. */
+  verdict: { badge: Badge; best: string | null; ev: WhiteEval } | null;
+  /** Sideline only: the engine search for the current position failed. */
+  failed: boolean;
   onReveal: () => void;
   onFollowUp: () => void;
   onRetry: () => void;
@@ -51,7 +56,51 @@ function numbered(fen: string, sans: string[]): string[] {
 }
 
 /** What happened on the current ply, the coach's take, and ways to dig in: retry the move or see the best line. */
-export function MoveCard({ move, fenBefore, opening, mode, revealed, solved, you, moment, onReveal, onFollowUp, onRetry, onExit, onLineStep }: Props) {
+export function MoveCard({ move, fenBefore, opening, mode, revealed, solved, you, moment, verdict, failed, onReveal, onFollowUp, onRetry, onExit, onLineStep }: Props) {
+  if (mode.kind === "sideline") {
+    const labels = numbered(mode.fens[0], mode.sans);
+    const played = mode.index > 0 ? mode.sans[mode.index - 1] : null;
+    return (
+      <div className="space-y-2 rounded-md bg-raised px-3 py-2.5" aria-live="polite">
+        <p className="text-sm text-muted">Sideline · not the game moves</p>
+        {played && (
+          <div className="flex items-center gap-3">
+            {verdict && <BadgeIcon key={mode.index} badge={verdict.badge} size={28} className="badge-pop shrink-0" />}
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold" style={verdict ? { color: badgeText(verdict.badge) } : undefined}>
+                {verdict ? `${played} ${BADGE[verdict.badge].phrase}` : failed ? `${played}: engine unavailable` : "Thinking…"}
+              </p>
+              {verdict?.best && <p className="text-sm text-muted">Best was {verdict.best}</p>}
+            </div>
+            {verdict && (
+              <span className="shrink-0 rounded bg-bg px-2 py-0.5 text-sm font-semibold tabular-nums" title={describeEval(verdict.ev)}>
+                {formatEval(verdict.ev)}
+                <span className="sr-only"> ({describeEval(verdict.ev)})</span>
+              </span>
+            )}
+          </div>
+        )}
+        {labels.length > 0 && (
+          <p className="flex flex-wrap gap-x-1.5 gap-y-1 text-sm">
+            {labels.map((label, i) => (
+              <button
+                key={i}
+                onClick={() => onLineStep(i + 1)}
+                aria-current={i + 1 === mode.index ? "step" : undefined}
+                className={`rounded px-1 tabular-nums hover:bg-line aria-[current=step]:bg-[#4b4844] ${i < mode.index ? "font-semibold text-fg" : "text-muted"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </p>
+        )}
+        <button onClick={onExit} className={secondary}>
+          Back to game
+        </button>
+      </div>
+    );
+  }
+
   if (!move) {
     return (
       <div className="flex min-h-16 items-center rounded-md bg-raised px-3 py-2 text-sm text-muted">

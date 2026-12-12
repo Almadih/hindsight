@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { PositionEval } from "@/lib/engine/pool";
 import { mySide } from "@/lib/me";
-import { capturedPieces, formatEval, materialDiff, uciToSan } from "@/lib/review";
-import type { Side, WhiteEval } from "@/lib/types";
+import { capturedPieces, formatEval, materialDiff, positionWhiteEval, uciToSan } from "@/lib/review";
+import type { Side } from "@/lib/types";
 import { Board } from "./Board";
 import { EvalBar } from "./EvalBar";
 import { EvalGraph } from "./EvalGraph";
@@ -24,21 +24,12 @@ type Props = {
   classifying: boolean;
 };
 
-/** Engine score for one position, from White's side. */
-function whiteEval(ev: PositionEval | undefined): WhiteEval {
-  const best = ev?.lines[0];
-  if (!ev || !best) return { evalWhite: 0, mateWhite: null };
-  const sign = ev.fen.split(" ")[1] === "w" ? 1 : -1;
-  if (best.mate !== undefined) return { evalWhite: sign * (best.mate > 0 ? 100 : -100), mateWhite: sign * best.mate };
-  return { evalWhite: (sign * (best.cp ?? 0)) / 100, mateWhite: null };
-}
-
 /** Build dense, gap-free graph points up to `graphMax` by carrying forward the last known eval across sparse gaps. */
 function buildGraphMoves(evals: (PositionEval | undefined)[], graphMax: number) {
   const moves: { ply: number; badge: "best"; evalWhite: number; mateWhite: number | null }[] = [];
-  let prev = whiteEval(evals[0]);
+  let prev = positionWhiteEval(evals[0]);
   for (let i = 0; i < graphMax; i++) {
-    const point = evals[i + 1] ? whiteEval(evals[i + 1]) : prev;
+    const point = evals[i + 1] ? positionWhiteEval(evals[i + 1]) : prev;
     prev = point;
     moves.push({ ply: i + 1, badge: "best", ...point });
   }
@@ -81,7 +72,7 @@ export function AnalysisLive({ fens, sans, headers, evals, classifying }: Props)
   const captured = capturedPieces(fen);
 
   const graphMax = Math.min(Math.max(frontier - 1, shown), Math.max(0, fens.length - 1));
-  const graph = { start: whiteEval(evals[0]), moves: buildGraphMoves(evals, graphMax) };
+  const graph = { start: positionWhiteEval(evals[0]), moves: buildGraphMoves(evals, graphMax) };
   const totalMoves = Math.ceil((fens.length - 1) / 2);
   const currentMove = Math.min(Math.ceil(done / 2), totalMoves);
   const moveLabel = shown ? `${Math.ceil(shown / 2)}.${shown % 2 ? "" : ".."} ${sans[shown - 1]}` : "the start";
@@ -91,7 +82,7 @@ export function AnalysisLive({ fens, sans, headers, evals, classifying }: Props)
       <section className="mx-auto flex w-full max-w-[calc(100dvh-6rem)] flex-col gap-1.5 lg:self-center" aria-label="Board">
         <PlayerBar side={flipped ? "white" : "black"} name={names[flipped ? "white" : "black"]} rating={ratings[flipped ? "white" : "black"]} material={material} captured={captured[flipped ? "white" : "black"]} />
         <div className="flex gap-2">
-          <EvalBar ev={whiteEval(ev)} flipped={flipped} />
+          <EvalBar ev={positionWhiteEval(ev)} flipped={flipped} />
           <div className="min-w-0 flex-1 shadow-[0_6px_24px_rgba(0,0,0,0.35)]">
             <Board fen={fen} flipped={flipped} move={null} hintUci={best} />
           </div>
@@ -122,7 +113,7 @@ export function AnalysisLive({ fens, sans, headers, evals, classifying }: Props)
             {bestSan ? (
               <>
                 After <span className="font-semibold text-fg">{moveLabel}</span> the engine wants <span className="font-semibold text-accent">{bestSan}</span>{" "}
-                <span className="tabular-nums">({formatEval(whiteEval(ev))})</span>
+                <span className="tabular-nums">({formatEval(positionWhiteEval(ev))})</span>
               </>
             ) : (
               "Warming up the engine…"

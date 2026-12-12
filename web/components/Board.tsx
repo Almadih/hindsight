@@ -10,6 +10,9 @@ import { MoveFX, type FxIntensity } from "./MoveFX";
 
 const LIGHT = { backgroundColor: "#ebecd0" };
 const DARK = { backgroundColor: "#739552" };
+// Greyed squares mark a sideline; colours only, so badges and move tints stay bright.
+const LIGHT_DIM = { backgroundColor: "#d6d6cc" };
+const DARK_DIM = { backgroundColor: "#8b957f" };
 const BEST_ARROW = "#81b64c";
 const ARROWS = { ...defaultArrowOptions, arrowWidthDenominator: 3.6, opacity: 0.92 };
 const SHAKE: Partial<Record<Badge, number>> = { blunder: 1, miss: 0.7, mistake: 0.55 };
@@ -33,13 +36,15 @@ type Props = {
   selected?: string | null;
   /** A move to mark neutrally (retry: the opponent's move you're answering). */
   lastUci?: string;
+  /** Sideline: grey squares show we've left the game. */
+  dimmed?: boolean;
 };
 
 // Neutral, so it never reads as a verdict colour.
 const LAST_MOVE = { boxShadow: "inset 0 0 0 3px rgb(20 19 17 / 0.4)", backgroundColor: "rgb(20 19 17 / 0.14)" };
 
 /** Board at one ply: the played move tinted by its badge, badge on the target square, best move as an arrow. */
-export function Board({ fen, flipped, move, onMove, fx, id = "review-board", hintUci, onSquareClick, selected, lastUci }: Props) {
+export function Board({ fen, flipped, move, onMove, fx, id = "review-board", hintUci, onSquareClick, selected, lastUci, dimmed }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const from = move?.uci.slice(0, 2);
   const to = move?.uci.slice(2, 4);
@@ -88,11 +93,12 @@ export function Board({ fen, flipped, move, onMove, fx, id = "review-board", hin
             position: fen,
             boardOrientation: flipped ? "black" : "white",
             allowDragging: Boolean(onMove),
+            canDragPiece: ({ piece }) => piece.pieceType[0] === fen.split(" ")[1],
             onPieceDrop: ({ sourceSquare, targetSquare }) => Boolean(onMove && targetSquare && onMove(sourceSquare, targetSquare)),
             onSquareClick: onSquareClick ? ({ square }) => onSquareClick(square) : undefined,
             animationDurationInMs: epic ? 260 : 180,
-            lightSquareStyle: LIGHT,
-            darkSquareStyle: DARK,
+            lightSquareStyle: dimmed ? LIGHT_DIM : LIGHT,
+            darkSquareStyle: dimmed ? DARK_DIM : DARK,
             arrowOptions: ARROWS,
             arrows: showBest
               ? [{ startSquare: move.bestUci!.slice(0, 2), endSquare: move.bestUci!.slice(2, 4), color: BEST_ARROW }]

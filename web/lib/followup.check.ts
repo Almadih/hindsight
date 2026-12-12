@@ -14,7 +14,7 @@ import {
 } from "./engine/pool.ts";
 import { parseInfo } from "./engine/uci.ts";
 import { parsePgn, reportPgn, START_FEN } from "./pgn.ts";
-import { capturedPieces, decidingMoments, followUpLine, isForced, isGoodRetry, keyMoments, originalGameUrl, personalize, whiteWinPct } from "./review.ts";
+import { capturedPieces, decidingMoments, followUpLine, isForced, isGoodRetry, keyMoments, originalGameUrl, personalize, positionWhiteEval, sidelineBadge, whiteWinPct } from "./review.ts";
 import type { ReviewMove } from "./types.ts";
 
 // Scholar's mate: the line stops at mate even though the PV goes on.
@@ -404,5 +404,21 @@ assert.equal(originalGameUrl({ Link: "javascript:alert(1)" }), null);
 assert.equal(originalGameUrl({ Link: "http://www.chess.com/game/live/123" }), null);
 assert.equal(originalGameUrl({ Link: "https://evil.example/game/live/123" }), null);
 assert.equal(originalGameUrl({ Site: "https://www.chess.com/member/hikaru" }), null);
+
+// sidelineBadge: best move, small drop, blunder, mate given and mate allowed.
+{
+  const before = { fen: START_FEN, lines: [{ uci: "e2e4", cp: 30, pv: ["e2e4"] }] };
+  const afterFen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+  const after = (cp: number) => ({ fen: afterFen, lines: [{ uci: "e7e5", cp, pv: ["e7e5"] }] });
+  assert.equal(sidelineBadge(before, after(-30), "e2e4"), "best");
+  assert.equal(sidelineBadge(before, after(0), "d2d4"), "excellent");
+  assert.equal(sidelineBadge(before, after(60), "a2a3"), "inaccuracy");
+  assert.equal(sidelineBadge(before, after(500), "f2f3"), "blunder");
+  const mated = { fen: "r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 4", lines: [] };
+  assert.deepEqual(positionWhiteEval(mated), { evalWhite: 100, mateWhite: 0 });
+  assert.equal(sidelineBadge(before, mated, "h5f7"), "best");
+  const allowed = { fen: afterFen, lines: [{ uci: "d8h4", mate: 1, pv: ["d8h4"] }] };
+  assert.equal(sidelineBadge(before, allowed, "f2f3"), "blunder");
+}
 
 console.log("followUpLine ok");
