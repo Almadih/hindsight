@@ -111,4 +111,20 @@ void main() {
     expect(originalGameUrl({'Link': 'https://evil.example/game/live/123'}), isNull);
     expect(originalGameUrl({'Site': 'https://www.chess.com/member/hikaru'}), isNull);
   });
+
+  test('sidelineBadge and the checkmate eval', () {
+    final before = PositionEval(standardFen, const [EngineLine(uci: 'e2e4', cp: 30, pv: ['e2e4'])]);
+    const afterFen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+    PositionEval after(int cp) => PositionEval(afterFen, [EngineLine(uci: 'e7e5', cp: cp, pv: const ['e7e5'])]);
+    expect(sidelineBadge(before, after(-30), 'e2e4'), Badge.best);
+    expect(sidelineBadge(before, after(0), 'd2d4'), Badge.excellent);
+    expect(sidelineBadge(before, after(60), 'a2a3'), Badge.inaccuracy);
+    expect(sidelineBadge(before, after(500), 'f2f3'), Badge.blunder);
+    const mated = PositionEval('r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 4', []);
+    final w = whiteEvalOf(mated);
+    expect((w.evalWhite, w.mateWhite), (100.0, 0));
+    expect(sidelineBadge(before, mated, 'h5f7'), Badge.best);
+    final allowed = PositionEval(afterFen, const [EngineLine(uci: 'd8h4', mate: 1, pv: ['d8h4'])]);
+    expect(sidelineBadge(before, allowed, 'f2f3'), Badge.blunder);
+  });
 }

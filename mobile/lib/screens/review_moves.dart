@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:dartchess/dartchess.dart' as dc;
 import 'package:material_ui/material_ui.dart' hide Badge;
 
+import '../engine.dart' show analyzePositions;
 import '../models.dart';
 import '../prefs.dart' as prefs;
 import '../review_logic.dart';
@@ -20,7 +21,7 @@ import '../widgets/sfx.dart';
 
 const _lineStepMs = 700;
 
-enum _Mode { game, line, retry, end }
+enum _Mode { game, line, retry, sideline, end }
 
 class ReviewMovesScreen extends StatefulWidget {
   const ReviewMovesScreen({
@@ -55,6 +56,11 @@ class _ReviewMovesScreenState extends State<ReviewMovesScreen> {
   // Retry (mode retry): the verdict on the last attempt, and the tapped piece.
   ({bool ok, String san, String uci})? _fb;
   String? _selected;
+  // Sideline (mode sideline): your own moves off the game, branching at ply _sFrom; fens[0] is the branch position.
+  var _sFens = const <String>[], _sSans = const <String>[], _sUcis = const <String>[];
+  int _sFrom = 0, _sIdx = 0;
+  // Sideline engine results by FEN; searches aren't cancelled (they queue in the warm pool) and late ones stay cached.
+  final _evals = <String, PositionEval>{}, _failed = <String>{}, _asked = <String>{};
   Timer? _timer;
   final _curKey = GlobalKey();
   bool? _wasWide;
@@ -92,6 +98,94 @@ class _ReviewMovesScreenState extends State<ReviewMovesScreen> {
     _mode = _Mode.game;
     _fb = _selected = null;
     _playing = false;
+    _sFens = _sSans = _sUcis = const [];
+    _sIdx = 0;
+  }
+
+  String get _boardFen => switch (_mode) {
+    _Mode.line => _lineFens[_lineIdx],
+    _Mode.retry => _retryFen,
+    _Mode.sideline => _sFens[_sIdx],
+    _ => _m?.fen ?? widget.startFen,
+  };
+
+  // Arrows and swipes step within a sideline and leave it before its first move; elsewhere they walk the game.
+  void _step(int d) => _mode != _Mode.sideline ? _go(_ply + d) : _sIdx + d < 0 ? _go(_sFrom) : _sideTo(_sIdx + d);
+
+  void _sideTo(int i) {
+    final n = i.clamp(0, _sFens.length - 1);
+    if (n == _sIdx) return;
+    final forward = n > _sIdx;
+    setState(() {
+      _sIdx = n;
+      _selected = null;
+    });
+    if (forward) playMoveSound(_sSans[n - 1]);
+  }
+
+  // Any legal move on the review board: the game's next move steps forward, anything else opens or extends a sideline.
+  void _playOnBoard(String from, String to) {
+    final inSide = _mode == _Mode.sideline;
+    if (!inSide && _mode != _Mode.game) return;
+    final pos = positionOf(_boardFen);
+    if (pos == null) return;
+    final f = dc.Square.fromName(from), t = dc.Square.fromName(to);
+    final promo = pos.board.roleAt(f) == dc.Role.pawn && (to.endsWith('8') || to.endsWith('1'));
+    // shortcut: always queen, add a picker if asked
+    final norm = pos.normalizeMove(dc.NormalMove(from: f, to: t, promotion: promo ? dc.Role.queen : null));
+    if (!pos.isLegal(norm)) return;
+    final (next, san) = pos.makeSan(norm);
+    final uci = standardUci(pos, norm);
+    final base = inSide ? _sFrom : _ply;
+    if (uci == _moves.elementAtOrNull(base)?.uci && (!inSide || _sIdx == 0)) return _go(base + 1);
+    setState(() {
+      _selected = null;
+      if (!inSide) {
+        _mode = _Mode.sideline;
+        _sFrom = _ply;
+        _sFens = [pos.fen, next.fen];
+        _sSans = [san];
+        _sUcis = [uci];
+        _sIdx = 1;
+      } else if (_sUcis.elementAtOrNull(_sIdx) == uci) {
+        _sIdx++;
+      } else {
+        _sFens = [..._sFens.take(_sIdx + 1), next.fen];
+        _sSans = [..._sSans.take(_sIdx), san];
+        _sUcis = [..._sUcis.take(_sIdx), uci];
+        _sIdx++;
+      }
+    });
+    playMoveSound(san);
+    for (final fen in _sFens) {
+      if (_asked.add(fen)) _judge(fen);
+    }
+  }
+
+  Future<void> _judge(String fen) async {
+    try {
+      final ev = (await analyzePositions([fen], depth: 14, multiPv: 1)).first;
+      if (mounted) setState(() => _evals[fen] = ev);
+    } catch (_) {
+      if (mounted) setState(() => _failed.add(fen));
+    }
+  }
+
+  /// The engine's take on the sideline move just played; null while it is still thinking.
+  ({Badge badge, String? best, WhiteEval ev})? get _verdict {
+    if (_mode != _Mode.sideline || _sIdx == 0) return null;
+    final prev = _sFens[_sIdx - 1], before = _evals[prev], after = _evals[_sFens[_sIdx]];
+    if (before == null || after == null) return null;
+    final badge = sidelineBadge(before, after, _sUcis[_sIdx - 1]);
+    final src = _moves.elementAtOrNull(_sFrom);
+    // Don't give away an open retry: the first reply says how good it was, not what to play.
+    final open = _sIdx == 1 && src != null && canRetry(src) && !_solved.contains(_sFrom + 1);
+    final bestUci = before.lines.firstOrNull?.uci;
+    return (
+      badge: badge,
+      best: badge == Badge.best || open || bestUci == null ? null : uciToSan(prev, bestUci),
+      ev: whiteEvalOf(after),
+    );
   }
 
   // Any navigation leaves a line, retry or the recap and returns to the game.
@@ -199,17 +293,17 @@ class _ReviewMovesScreenState extends State<ReviewMovesScreen> {
     return pos.play(pos.normalizeMove(dc.NormalMove.fromUci(fb.uci))).fen;
   }
 
+  bool get _canPlay => _mode == _Mode.game || _mode == _Mode.sideline || (_mode == _Mode.retry && !(_fb?.ok ?? false));
+
   // Tap-to-move: tap your piece, then its destination.
   void _tapSquare(String sq) {
-    final pos = _mode == _Mode.retry && !(_fb?.ok ?? false)
-        ? positionOf(_prevFen)
-        : null;
+    final pos = _canPlay ? positionOf(_boardFen) : null;
     if (pos == null) return;
     final mine = pos.board.sideAt(dc.Square.fromName(sq)) == pos.turn;
     final from = _selected;
     if (from != null && !mine) {
       setState(() => _selected = null);
-      _tryMove(from, sq);
+      _mode == _Mode.retry ? _tryMove(from, sq) : _playOnBoard(from, sq);
     } else {
       setState(() => _selected = mine ? sq : null);
     }
@@ -247,6 +341,24 @@ class _ReviewMovesScreenState extends State<ReviewMovesScreen> {
         _nextMoment == null ? null : () => _go(_nextMoment!),
       ),
     ];
+    if (_mode == _Mode.sideline) {
+      final v = _verdict;
+      final played = _sIdx > 0 ? _sSans[_sIdx - 1] : null;
+      const head = 'Sideline · not the game moves';
+      final body = v?.best != null ? '$head\nBest was ${v!.best}' : head;
+      return (
+        v == null
+            ? CoachBubble(
+                fill: true,
+                text: played == null
+                    ? head
+                    : '$head\n${_failed.contains(_sFens[_sIdx - 1]) || _failed.contains(_sFens[_sIdx]) ? '$played: engine unavailable' : 'Thinking…'}',
+              )
+            : CoachBubble(fill: true, text: body, badge: v.badge, title: '$played ${badgeMeta[v.badge]!.phrase}', eval: formatEval(v.ev)),
+        [_tb('Next', Icons.chevron_right, _sIdx < _sFens.length - 1 ? () => _step(1) : null)],
+        ('Back to game', () => setState(_toGame)),
+      );
+    }
     final m = _m;
     if (m == null)
       return (
@@ -364,11 +476,9 @@ class _ReviewMovesScreenState extends State<ReviewMovesScreen> {
     final h = widget.report.headers;
     final onGame = _mode == _Mode.game || _mode == _Mode.end;
     final retrying = _mode == _Mode.retry;
-    final fen = _mode == _Mode.line
-        ? _lineFens[_lineIdx]
-        : retrying
-        ? _retryFen
-        : (m?.fen ?? widget.startFen);
+    final fen = _boardFen;
+    final sideline = _mode == _Mode.sideline;
+    final verdict = _verdict;
     final solvedNow = retrying && (_fb?.ok ?? false);
     final showBest =
         onGame &&
@@ -398,9 +508,11 @@ class _ReviewMovesScreenState extends State<ReviewMovesScreen> {
       material: material,
       captured: s == Side.white ? captured.white : captured.black,
     );
-    final eval = onGame ? (m ?? widget.report.start) : _prevEval;
+    final eval = sideline
+        ? (_evals[fen] == null ? (m ?? widget.report.start) : whiteEvalOf(_evals[fen]!))
+        : onGame ? (m ?? widget.report.start) : _prevEval;
     return PopScope(
-      canPop: _mode != _Mode.retry && _mode != _Mode.line,
+      canPop: _mode != _Mode.retry && _mode != _Mode.line && !sideline,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) setState(_toGame);
       },
@@ -448,14 +560,7 @@ class _ReviewMovesScreenState extends State<ReviewMovesScreen> {
                     : math.min(c.maxWidth - kEvalBarWidth - 16, c.maxHeight * 0.55);
                 final coach = Semantics(liveRegion: true, child: card);
                 final board = RepaintBoundary(
-                  child: GestureDetector(
-                    // Swipe the board to step through moves.
-                    onHorizontalDragEnd: retrying
-                        ? null
-                        : (d) => (d.primaryVelocity ?? 0).abs() > 300
-                              ? _go(_ply + (d.primaryVelocity! < 0 ? 1 : -1))
-                              : null,
-                    child: Column(
+                  child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         SizedBox(width: size + kEvalBarWidth, child: bar(top)),
@@ -469,6 +574,8 @@ class _ReviewMovesScreenState extends State<ReviewMovesScreen> {
                               flipped: _flipped,
                               lastMove: _mode == _Mode.line
                                   ? (_lineIdx > 0 ? _lineUcis[_lineIdx - 1] : null)
+                                  : sideline
+                                  ? (_sIdx > 0 ? _sUcis[_sIdx - 1] : null)
                                   : retrying
                                   ? (solvedNow
                                         ? _fb!.uci
@@ -476,27 +583,32 @@ class _ReviewMovesScreenState extends State<ReviewMovesScreen> {
                                   : m?.uci,
                               badge: onGame
                                   ? m?.badge
+                                  : sideline
+                                  ? verdict?.badge
                                   : solvedNow
                                   ? Badge.best
                                   : null,
                               // No arrow before the first move: the review hasn't started, so there's nothing to judge yet.
                               arrows: showBest ? [m.bestUci!] : const [],
                               selected: _selected,
-                              onTap: retrying && !solvedNow ? _tapSquare : null,
-                              onMove: retrying && !solvedNow ? _tryMove : null,
+                              onTap: _canPlay ? _tapSquare : null,
+                              onMove: !_canPlay ? null : retrying ? _tryMove : _playOnBoard,
+                              onSwipe: retrying ? null : _step,
+                              dimmed: sideline,
                             ),
                           ],
                         ),
                         SizedBox(width: size + kEvalBarWidth, child: bar(bottom)),
                       ],
-                    ),
                   ),
                 );
                 final controls = SafeArea(
                   top: false,
                   child: Column(
                     children: [
-                      _mode == _Mode.line
+                      _mode == _Mode.sideline
+                          ? LineMoveStrip(startFen: _sFens[0], sans: _sSans, index: _sIdx, onStep: _sideTo)
+                          : _mode == _Mode.line
                           ? LineMoveStrip(
                               startFen: _lineFens[0],
                               sans: _lineSans,

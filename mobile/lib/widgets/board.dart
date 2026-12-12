@@ -42,6 +42,8 @@ class ChessBoard extends StatefulWidget {
     this.selected,
     this.onTap,
     this.onMove,
+    this.onSwipe,
+    this.dimmed = false,
   });
   final String fen;
   final double size;
@@ -52,6 +54,10 @@ class ChessBoard extends StatefulWidget {
   final ValueChanged<String>? onTap;
   /// Called with (from, to) when a piece is dragged and dropped.
   final void Function(String from, String to)? onMove;
+  /// Horizontal fling that doesn't start on a piece: -1 for left, 1 for right.
+  final ValueChanged<int>? onSwipe;
+  /// Sideline: grey squares show we've left the game.
+  final bool dimmed;
 
   @override
   State<ChessBoard> createState() => _ChessBoardState();
@@ -63,6 +69,7 @@ class _ChessBoardState extends State<ChessBoard> {
   int _next = 64;
   int? _dragFrom;
   Offset? _dragAt;
+  bool _onPiece = false; // a pan that starts on a piece is never a swipe
 
   @override
   void didUpdateWidget(ChessBoard old) {
@@ -84,6 +91,9 @@ class _ChessBoardState extends State<ChessBoard> {
     _pieces = nw;
     _ids = ids;
   }
+
+  // Only the side to move can be dragged.
+  bool _turnOf(int sq) => _pieces[sq]![0] == widget.fen.split(' ')[1];
 
   Offset _pos(int sq, double s) {
     final f = sq % 8, r = sq ~/ 8;
@@ -138,29 +148,35 @@ class _ChessBoardState extends State<ChessBoard> {
     final fxColor = widget.badge != null && const {Badge.brilliant, Badge.great, Badge.blunder, Badge.miss}.contains(widget.badge)
         ? badgeMeta[widget.badge]!.color
         : null;
+    final pans = widget.onMove != null || widget.onSwipe != null;
     return GestureDetector(
       onTapUp: widget.onTap == null ? null : (d) => widget.onTap!(nameAt(d.localPosition)),
-      onPanStart: widget.onMove == null
+      // One pan recognizer for drag and swipe: a separate outer swipe would win horizontal drags (18px slop vs the pan's 36).
+      onPanStart: !pans
           ? null
           : (d) {
               final sq = _sq(nameAt(d.localPosition));
-              if (_pieces.containsKey(sq)) {
+              _onPiece = _pieces.containsKey(sq);
+              if (_onPiece && widget.onMove != null && _turnOf(sq)) {
                 setState(() {
                   _dragFrom = sq;
                   _dragAt = d.localPosition;
                 });
               }
             },
-      onPanUpdate: widget.onMove == null || dragging == null ? null : (d) => setState(() => _dragAt = d.localPosition),
-      onPanEnd: widget.onMove == null || dragging == null
-          ? null
-          : (d) {
-              final from = String.fromCharCodes([97 + dragging % 8, 49 + dragging ~/ 8]);
-              final to = nameAt(_dragAt!);
-              setState(() => _dragFrom = _dragAt = null);
-              if (from != to) widget.onMove!(from, to);
-            },
-      onPanCancel: () => setState(() => _dragFrom = _dragAt = null),
+      onPanUpdate: dragging == null ? null : (d) => setState(() => _dragAt = d.localPosition),
+      onPanEnd: !pans ? null : (d) {
+        if (dragging == null) {
+          final v = d.velocity.pixelsPerSecond.dx;
+          if (!_onPiece && v.abs() > 300) widget.onSwipe?.call(v < 0 ? 1 : -1);
+          return;
+        }
+        final from = String.fromCharCodes([97 + dragging % 8, 49 + dragging ~/ 8]);
+        final to = nameAt(_dragAt!);
+        setState(() => _dragFrom = _dragAt = null);
+        if (from != to) widget.onMove!(from, to);
+      },
+      onPanCancel: !pans ? null : () => setState(() => _dragFrom = _dragAt = null),
       child: SizedBox(
         width: widget.size,
         height: widget.size,
@@ -172,7 +188,7 @@ class _ChessBoardState extends State<ChessBoard> {
           ExcludeSemantics(child: Stack(clipBehavior: Clip.none, children: [
           CustomPaint(
             size: Size.square(widget.size),
-            painter: _SquaresPainter(widget.flipped, lm, widget.selected),
+            painter: _SquaresPainter(widget.flipped, lm, widget.selected, widget.dimmed),
           ),
           for (final e in _ids.entries)
             AnimatedPositioned(
@@ -229,8 +245,8 @@ class _ChessBoardState extends State<ChessBoard> {
 }
 
 class _SquaresPainter extends CustomPainter {
-  _SquaresPainter(this.flipped, this.lastMove, this.selected);
-  final bool flipped;
+  _SquaresPainter(this.flipped, this.lastMove, this.selected, this.dimmed);
+  final bool flipped, dimmed;
   final String? lastMove, selected;
 
   @override
@@ -247,9 +263,9 @@ class _SquaresPainter extends CustomPainter {
         final sq = r * 8 + f;
         canvas.drawRect(
           Rect.fromLTWH(x * s, y * s, s, s),
-          Paint()..color = sq == sel ? kSelect : hl.contains(sq) ? kLastMove : lightSq ? kBoardLight : kBoardDark,
+          Paint()..color = sq == sel ? kSelect : hl.contains(sq) ? kLastMove : lightSq ? (dimmed ? kBoardLightDim : kBoardLight) : (dimmed ? kBoardDarkDim : kBoardDark),
         );
-        final ink = lightSq ? kBoardDark : kBoardLight;
+        final ink = lightSq ? (dimmed ? kBoardDarkDim : kBoardDark) : (dimmed ? kBoardLightDim : kBoardLight);
         if (x == 0) _text(canvas, '${r + 1}', Offset(x * s + 3, y * s + 2), s * 0.22, ink);
         if (y == 7) {
           final tp = _text(canvas, String.fromCharCode(97 + f), Offset.zero, s * 0.22, ink, paint: false);
@@ -269,7 +285,7 @@ class _SquaresPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SquaresPainter o) => o.flipped != flipped || o.lastMove != lastMove || o.selected != selected;
+  bool shouldRepaint(_SquaresPainter o) => o.flipped != flipped || o.lastMove != lastMove || o.selected != selected || o.dimmed != dimmed;
 }
 
 class _ArrowPainter extends CustomPainter {

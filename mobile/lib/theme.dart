@@ -12,6 +12,9 @@ const kEvalWhite = Color(0xFFF1EFEA);
 const kInk = Color(0xFF2B2927);
 const kBoardLight = Color(0xFFEBECD0);
 const kBoardDark = Color(0xFF739552);
+// Greyed squares mark a sideline; pieces, highlights and badges keep their colour.
+const kBoardLightDim = Color(0xFFD6D6CC);
+const kBoardDarkDim = Color(0xFF8B957F);
 const kSelect = Color(0xFFF6F669);
 const kLastMove = Color(0xFFE3C9A5);
 const kRaisedDark = Color(0xFF454340);

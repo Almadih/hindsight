@@ -304,9 +304,23 @@ String takeaway(Report report, Map<Side, String> names, Side? me) {
 /// Engine score of one position from White's side (port of whiteEval in AnalysisLive.tsx).
 WhiteEval whiteEvalOf(PositionEval ev) {
   final best = ev.lines.firstOrNull;
-  if (best == null) return const WhiteEval(0, null);
   final sign = ev.fen.split(' ')[1] == 'w' ? 1 : -1;
+  if (best == null) {
+    // No lines in a checkmate: the side to move lost.
+    return positionOf(ev.fen)?.isCheckmate ?? false ? WhiteEval(-sign * 100.0, 0) : const WhiteEval(0, null);
+  }
   final mate = best.mate;
   if (mate != null) return WhiteEval(sign * (mate > 0 ? 100.0 : -100.0), sign * mate);
   return WhiteEval(sign * (best.cp ?? 0) / 100, null);
+}
+
+/// Verdict for a move played off the game: the win% the mover gave up, same cutoffs as classify.py.
+Badge sidelineBadge(PositionEval before, PositionEval after, String uci) {
+  final afterEval = whiteEvalOf(after);
+  if (uci == before.lines.firstOrNull?.uci || afterEval.mateWhite == 0) return Badge.best;
+  // shortcut: no brilliant/great/miss/book or losing-position cp rules; port more of classify.py if users notice.
+  final white = before.fen.split(' ')[1] == 'w';
+  final wb = whiteWinPct(whiteEvalOf(before)), wa = whiteWinPct(afterEval);
+  final d = white ? wb - wa : wa - wb;
+  return d < 3 ? Badge.excellent : d < 5 ? Badge.good : d < 10 ? Badge.inaccuracy : d < 28 ? Badge.mistake : Badge.blunder;
 }
