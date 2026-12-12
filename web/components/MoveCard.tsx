@@ -61,17 +61,23 @@ export function MoveCard({ move, fenBefore, opening, mode, revealed, solved, you
     const labels = numbered(mode.fens[0], mode.sans);
     const played = mode.index > 0 ? mode.sans[mode.index - 1] : null;
     return (
+      // Kept to three short rows so the game's move list below keeps its height on desktop.
       <div className="space-y-2 rounded-md bg-raised px-3 py-2.5" aria-live="polite">
-        <p className="text-sm text-muted">Sideline · not the game moves</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm text-muted">Sideline · not the game moves</p>
+          <button onClick={onExit} className="shrink-0 rounded bg-bg px-3 py-3 text-sm font-semibold hover:bg-line lg:px-2 lg:py-1 lg:text-xs">
+            Back to game
+          </button>
+        </div>
         {played && (
-          <div className="flex items-center gap-3">
-            {verdict && <BadgeIcon key={mode.index} badge={verdict.badge} size={28} className="badge-pop shrink-0" />}
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold" style={verdict ? { color: badgeText(verdict.badge) } : undefined}>
+          <div className="flex min-h-7 items-center gap-2.5">
+            {verdict && <BadgeIcon key={mode.index} badge={verdict.badge} size={24} className="badge-pop shrink-0" />}
+            <p className="min-w-0 flex-1 text-sm">
+              <span className="font-semibold" style={verdict ? { color: badgeText(verdict.badge) } : undefined}>
                 {verdict ? `${played} ${BADGE[verdict.badge].phrase}` : failed ? `${played}: engine unavailable` : "Thinking…"}
-              </p>
-              {verdict?.best && <p className="text-sm text-muted">Best was {verdict.best}</p>}
-            </div>
+              </span>
+              {verdict?.best && <span className="text-muted"> · Best was {verdict.best}</span>}
+            </p>
             {verdict && (
               <span className="shrink-0 rounded bg-bg px-2 py-0.5 text-sm font-semibold tabular-nums" title={describeEval(verdict.ev)}>
                 {formatEval(verdict.ev)}
@@ -94,9 +100,6 @@ export function MoveCard({ move, fenBefore, opening, mode, revealed, solved, you
             ))}
           </p>
         )}
-        <button onClick={onExit} className={secondary}>
-          Back to game
-        </button>
       </div>
     );
   }
