@@ -30,11 +30,14 @@ class ReviewMovesScreen extends StatefulWidget {
     required this.startFen,
     this.initialPly = 0,
     this.linkable = true,
+    this.sidelineEval,
   });
   final Report report;
   final String startFen;
   final int initialPly;
   final bool linkable;
+  @visibleForTesting
+  final Future<PositionEval> Function(String fen)? sidelineEval;
 
   @override
   State<ReviewMovesScreen> createState() => _ReviewMovesScreenState();
@@ -164,7 +167,9 @@ class _ReviewMovesScreenState extends State<ReviewMovesScreen> {
 
   Future<void> _judge(String fen) async {
     try {
-      final ev = (await analyzePositions([fen], depth: 14, multiPv: 1)).first;
+      final ev = widget.sidelineEval != null
+          ? await widget.sidelineEval!(fen)
+          : (await analyzePositions([fen], depth: 14, multiPv: 1)).first;
       if (mounted) setState(() => _evals[fen] = ev);
     } catch (_) {
       if (mounted) setState(() => _failed.add(fen));
@@ -172,18 +177,18 @@ class _ReviewMovesScreenState extends State<ReviewMovesScreen> {
   }
 
   /// The engine's take on the sideline move just played; null while it is still thinking.
-  ({Badge badge, String? best, WhiteEval ev})? get _verdict {
+  ({Badge badge, String? best, String? bestUci, WhiteEval ev})? get _verdict {
     if (_mode != _Mode.sideline || _sIdx == 0) return null;
     final prev = _sFens[_sIdx - 1], before = _evals[prev], after = _evals[_sFens[_sIdx]];
     if (before == null || after == null) return null;
-    final badge = sidelineBadge(before, after, _sUcis[_sIdx - 1]);
-    final src = _moves.elementAtOrNull(_sFrom);
-    // Don't give away an open retry: the first reply says how good it was, not what to play.
-    final open = _sIdx == 1 && src != null && canRetry(src) && !_solved.contains(_sFrom + 1);
+    final played = _sUcis[_sIdx - 1];
+    final badge = sidelineBadge(before, after, played);
     final bestUci = before.lines.firstOrNull?.uci;
+    final showBest = badge != Badge.best && bestUci != null && bestUci != played;
     return (
       badge: badge,
-      best: badge == Badge.best || open || bestUci == null ? null : uciToSan(prev, bestUci),
+      best: showBest ? uciToSan(prev, bestUci) : null,
+      bestUci: showBest ? bestUci : null,
       ev: whiteEvalOf(after),
     );
   }
@@ -589,7 +594,11 @@ class _ReviewMovesScreenState extends State<ReviewMovesScreen> {
                                   ? Badge.best
                                   : null,
                               // No arrow before the first move: the review hasn't started, so there's nothing to judge yet.
-                              arrows: showBest ? [m.bestUci!] : const [],
+                              arrows: showBest
+                                  ? [m.bestUci!]
+                                  : sideline && verdict?.bestUci != null
+                                      ? [verdict!.bestUci!]
+                                      : const [],
                               selected: _selected,
                               onTap: _canPlay ? _tapSquare : null,
                               onMove: !_canPlay ? null : retrying ? _tryMove : _playOnBoard,

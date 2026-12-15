@@ -258,7 +258,7 @@ export function Review({ report, startFen, shared, shareUrl, initialPly, onReana
   }, [mode]);
 
   // The engine's take on the sideline move just played; null while it is still thinking.
-  let verdict: { badge: Badge; best: string | null; ev: WhiteEval } | null = null;
+  let verdict: { badge: Badge; best: string | null; bestUci: string | null; ev: WhiteEval } | null = null;
   let sidelineFailed = false;
   if (mode.kind === "sideline" && mode.index > 0) {
     const [prev, cur] = [mode.fens[mode.index - 1], mode.fens[mode.index]];
@@ -266,11 +266,18 @@ export function Review({ report, startFen, shared, shareUrl, initialPly, onReana
     const after = evals.get(cur);
     sidelineFailed = failedFens.has(prev) || failedFens.has(cur);
     if (before && after) {
-      const badge = sidelineBadge(before, after, mode.ucis[mode.index - 1]);
+      const played = mode.ucis[mode.index - 1];
+      const badge = sidelineBadge(before, after, played);
       // Don't give away an open retry: the first reply to its position says how good it was, not what to play.
       const open = mode.index === 1 && report.moves[mode.from] && canRetry(report.moves[mode.from]) && !solved.has(mode.from + 1);
       const bestUci = before.lines[0]?.uci;
-      verdict = { badge, best: badge === "best" || open || !bestUci ? null : uciToSan(prev, bestUci), ev: positionWhiteEval(after) };
+      const showBest = badge !== "best" && !open && Boolean(bestUci) && bestUci !== played;
+      verdict = {
+        badge,
+        best: showBest ? uciToSan(prev, bestUci!) : null,
+        bestUci: showBest ? bestUci! : null,
+        ev: positionWhiteEval(after),
+      };
     }
   }
 
@@ -285,7 +292,7 @@ export function Review({ report, startFen, shared, shareUrl, initialPly, onReana
       : mode.kind === "retry" && mode.feedback?.ok
         ? { ply: 10_000 + ply, san: mode.feedback.san, uci: mode.feedback.uci, badge: "best" as const, bestUci: null }
         : mode.kind === "sideline" && verdict
-          ? { ply: 20_000 + mode.index, san: mode.sans[mode.index - 1], uci: mode.ucis[mode.index - 1], badge: verdict.badge, bestUci: null }
+          ? { ply: 20_000 + mode.index, san: mode.sans[mode.index - 1], uci: mode.ucis[mode.index - 1], badge: verdict.badge, bestUci: verdict.bestUci }
           : null;
   const interactive = mode.kind === "game" || mode.kind === "sideline" || mode.kind === "retry";
   const sidelineEv = mode.kind === "sideline" && evals.get(fen) ? positionWhiteEval(evals.get(fen)) : null;
