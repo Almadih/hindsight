@@ -43,12 +43,8 @@ jobs:
         working-directory: api
         run: uv run pywrangler deploy
 
-      # Submits pages whose sitemap.ts date changed since the commit before this push (none on a manual run).
+      # Reads the locally built sitemap (Cloudflare returns 403 to GitHub Actions runners on live fetches).
       - name: Notify IndexNow
         continue-on-error: true
         working-directory: web
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: |
-          git fetch -q --depth=1 origin "$BEFORE" && git show "$BEFORE:web/app/sitemap.ts" > "$RUNNER_TEMP/old-sitemap.ts" || true
-          node scripts/indexnow.mjs "$RUNNER_TEMP/old-sitemap.ts" app/sitemap.ts
+        run: node scripts/submit-indexnow.mts --sitemap out/sitemap.xml --skip-live-key-check
