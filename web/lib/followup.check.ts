@@ -222,7 +222,7 @@ assert.equal(fenDedupKey("bad fen"), null);
 
 // needsSecondLine: aligned with api/src/review/classify.py.
 {
-  // Played best: needs PV2 in equal/non-crushing position, skips recapture and >=98% non-mate.
+  // Played best: needs PV2 in equal/non-crushing position, skips checkmate and >=98% non-mate.
   assert.equal(
     needsSecondLine({
       bestBefore: { uci: "e2e4", cp: 30, pv: ["e2e4"] },
@@ -230,18 +230,16 @@ assert.equal(fenDedupKey("bad fen"), null);
       afterCheckmate: false,
       afterDraw: false,
       playedBest: true,
-      isRecapture: false,
     }),
     true,
   );
   assert.equal(
     needsSecondLine({
-      bestBefore: { uci: "e2e4", cp: 30, pv: ["e2e4"] },
-      bestAfter: { uci: "e7e5", cp: -30, pv: ["e7e5"] },
-      afterCheckmate: false,
+      bestBefore: { uci: "h5f7", mate: 1, pv: ["h5f7"] },
+      bestAfter: undefined,
+      afterCheckmate: true,
       afterDraw: false,
       playedBest: true,
-      isRecapture: true,
     }),
     false,
   );
@@ -252,7 +250,6 @@ assert.equal(fenDedupKey("bad fen"), null);
       afterCheckmate: false,
       afterDraw: false,
       playedBest: true,
-      isRecapture: false,
     }),
     false,
   );
@@ -264,7 +261,6 @@ assert.equal(fenDedupKey("bad fen"), null);
       afterCheckmate: false,
       afterDraw: false,
       playedBest: true,
-      isRecapture: false,
     }),
     true,
   );
@@ -277,7 +273,6 @@ assert.equal(fenDedupKey("bad fen"), null);
       afterCheckmate: false,
       afterDraw: false,
       playedBest: false,
-      isRecapture: false,
     }),
     true,
   );
@@ -288,7 +283,6 @@ assert.equal(fenDedupKey("bad fen"), null);
       afterCheckmate: false,
       afterDraw: false,
       playedBest: false,
-      isRecapture: false,
     }),
     false,
   );
@@ -301,7 +295,6 @@ assert.equal(fenDedupKey("bad fen"), null);
       afterCheckmate: false,
       afterDraw: false,
       playedBest: false,
-      isRecapture: false,
     }),
     true,
   );
@@ -388,6 +381,32 @@ assert.equal(fenDedupKey("bad fen"), null);
   assert.equal(ply0P2.opts.nodes, 40_000);
   assert.equal(ply0P2.opts.searchmoves?.includes("d2d4"), false);
   assert.equal(out[0].lines.length, 2);
+
+  // Played best capture on the opponent's last-moved square (9... b5 10. Nxb5) still triggers Pass 2.
+  const sacChess = new Chess();
+  const sacFens = [sacChess.fen()];
+  for (const m of ["e4", "e5", "Nf3", "d6", "d4", "Bg4", "dxe5", "Bxf3", "Qxf3", "dxe5", "Bc4", "Nf6", "Qb3", "Qe7", "Nc3", "c6", "Bg5", "b5", "Nxb5"]) {
+    sacChess.move(m);
+    sacFens.push(sacChess.fen());
+  }
+  const nxb5Ply = sacFens.length - 2;
+  const sacPool: EnginePool = {
+    workerCount: 1,
+    async runExclusive(body) {
+      return body();
+    },
+    async clearAll() {},
+    async search(_w, fen, opts) {
+      if (opts.searchmoves) return [{ uci: opts.searchmoves[0], cp: 120, pv: [opts.searchmoves[0]] }];
+      if (fen === sacFens[nxb5Ply]) return [{ uci: "c3b5", cp: 546, pv: ["c3b5"] }];
+      if (fen === sacFens[nxb5Ply + 1]) return [{ uci: "c6b5", cp: -546, pv: ["c6b5"] }];
+      const first = legalUcis(new Chess(fen))[0];
+      return [{ uci: first, cp: 0, pv: [first] }];
+    },
+    stopAll() {},
+  };
+  const sacOut = await analyzePositions(sacFens, { depth: 14, multiPv: 2, pool: sacPool });
+  assert.equal(sacOut[nxb5Ply].lines.length, 2);
 }
 
 // originalGameUrl: allows verified Chess.com & Lichess game URLs only.

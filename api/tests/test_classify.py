@@ -325,3 +325,26 @@ def test_chesscom_alignment_regressions():
     assert classify(facts(86.3, 58.7, pv_gap=20.6, opp_win_lost=3.8)) == "miss"
     # Turning a winning shot into a lost position (w_after < 35) stays blunder/mistake, not miss.
     assert classify(facts(73.9, 30.0, pv_gap=19.2, opp_win_lost=0.0)) == "blunder"
+
+
+def test_drawn_endgame_sacrifices_not_brilliant():
+    # Chess.com game 189746876260, ply 105 (53. Rxa2+): dead-drawn endgame where multiple quiet moves also draw.
+    b105 = chess.Board("R7/7P/6K1/8/8/8/pk6/7r w - - 5 53")
+    assert is_sacrifice(b105, b105.parse_san("Rxa2+"))
+    assert classify(facts(50.0, 50.0, sacrifice=True, played_best=False, pv_gap=None)) == "excellent"
+    assert classify(facts(50.0, 50.0, sacrifice=True, played_best=True, pv_gap=0.0)) == "best"
+    assert classify(facts(50.0, 50.0, sacrifice=True, played_best=True, pv_gap=None)) == "best"
+
+    # Ply 108 (54... Rxh7+): 55. Kxh7 leaves immediate K vs K insufficient material, so it isn't a sacrifice.
+    b108 = chess.Board("8/6KP/8/8/8/8/k7/7r b - - 1 54")
+    assert not is_sacrifice(b108, b108.parse_san("Rxh7+"))
+
+    # Stalemate rescue sacrifices (Rxg2 is stalemate, not insufficient material) still count as sacrifices.
+    b_stale = chess.Board("8/8/8/8/4Q3/2q3k1/1r6/7K w - - 0 1")
+    assert is_sacrifice(b_stale, b_stale.parse_san("Qg2+"))
+
+    # Boundary checks on _changes_outcome: saving a worse position (pv_gap >= 10) or reaching w_after >= 55% qualifies.
+    assert classify(facts(50.0, 50.0, sacrifice=True, played_best=True, pv_gap=10.0)) == "brilliant"
+    assert classify(facts(50.0, 50.0, sacrifice=True, played_best=True, pv_gap=9.9)) == "best"
+    assert classify(facts(56.0, 55.0, sacrifice=True, played_best=False)) == "brilliant"
+    assert classify(facts(54.9, 54.9, sacrifice=True, played_best=False)) == "excellent"

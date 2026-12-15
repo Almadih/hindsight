@@ -48,6 +48,17 @@ def _not_effortlessly_won(f: MoveFacts, limit: float) -> bool:
     return f.w_before < limit
 
 
+def _changes_outcome(f: MoveFacts) -> bool:
+    """True if a sacrifice either achieves a real advantage (w_after >= 55%) or saves a worse position.
+
+    A sacrifice that keeps an already-equal/drawn position drawn when alternatives also draw
+    (e.g. giving up a rook for a 7th-rank pawn in a dead-drawn endgame) does not change the game.
+    """
+    if f.w_after >= 55.0:
+        return True
+    return f.played_best and f.pv_gap is not None and f.pv_gap >= 10.0
+
+
 def classify(f: MoveFacts) -> str:
     if f.in_book:
         return "book"
@@ -58,7 +69,7 @@ def classify(f: MoveFacts) -> str:
 
     # The engine's own #1 move (or tie within 5cp / checkmate) is never an error, even under horizon noise.
     if f.played_best:
-        if f.sacrifice and dw < 5.0 and f.w_after >= 45.0 and _not_effortlessly_won(f, 85.0):
+        if f.sacrifice and dw < 5.0 and f.w_after >= 45.0 and _changes_outcome(f) and _not_effortlessly_won(f, 85.0):
             return "brilliant"
         req_gap = 16.0 if f.was_in_check else 10.0
         if (
@@ -108,7 +119,7 @@ def classify(f: MoveFacts) -> str:
         return "blunder"
 
     # Near-best sound sacrifice (within 1.5% win% of PV1)
-    if f.sacrifice and dw < 1.5 and f.w_after >= 50.0 and _not_effortlessly_won(f, 85.0):
+    if f.sacrifice and dw < 1.5 and f.w_after >= 55.0 and _not_effortlessly_won(f, 85.0):
         return "brilliant"
 
     # In losing positions (w_before in [3, 20), roughly -4 to -9), win% compresses; evaluate by centipawn loss.
@@ -381,7 +392,7 @@ def is_sacrifice(board: chess.Board, move: chess.Move) -> bool:
         )
         after_cap = after.copy(stack=False)
         after_cap.push(opp_cap)
-        if after_cap.is_checkmate():
+        if after_cap.is_checkmate() or after_cap.is_insufficient_material():
             continue
 
         # Filter out mutual trades and simple discovered attacks where mover immediately recoups the lost piece

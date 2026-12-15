@@ -9,7 +9,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE}/`, lastModified: "2026-12-11" },
     { url: `${SITE}/how-it-works`, lastModified: "2026-12-11" },
     { url: `${SITE}/how-to-review-a-chess-game`, lastModified: "2026-12-03" },
-    { url: `${SITE}/brilliant-move`, lastModified: "2026-12-11" },
+    { url: `${SITE}/brilliant-move`, lastModified: "2026-12-16" },
     { url: `${SITE}/chess-accuracy`, lastModified: "2026-12-03" },
     { url: `${SITE}/chess-move-classifications`, lastModified: "2026-12-11" },
     { url: `${SITE}/great-move`, lastModified: "2026-12-11" },

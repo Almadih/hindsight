@@ -32,7 +32,14 @@ def run(pgn: str, evals: list[dict]) -> dict:
 
 
 def test_opera_game_report():
-    report = run(OPERA, synthetic_evals(OPERA))
+    evals = synthetic_evals(OPERA)
+    # Give 16.Qb8+ its winning mate-in-2 score so it qualifies as a brilliant sacrifice rather than a 0.00 draw.
+    evals[30]["lines"] = [
+        {"uci": "b3b8", "mate": 2, "pv": ["b3b8", "d7b8", "d1d8"]},
+        {"uci": "b3b7", "cp": 400, "pv": ["b3b7"]},
+    ]
+    evals[31]["lines"] = [{"uci": "d7b8", "mate": -1, "pv": ["d7b8", "d1d8"]}]
+    report = run(OPERA, evals)
     moves = report["moves"]
     assert len(moves) == 33
     assert [m["badge"] for m in moves[:4]] == ["book"] * 4
@@ -85,7 +92,10 @@ def test_illegal_engine_move_rejected():
 
 
 def test_report_has_alternatives_tactics_and_elo():
-    report = run(OPERA, synthetic_evals(OPERA))
+    evals = synthetic_evals(OPERA)
+    evals[18]["lines"] = [{"uci": "c3b5", "cp": 200, "pv": ["c3b5"]}]
+    evals[19]["lines"] = [{"uci": "c6b5", "cp": -200, "pv": ["c6b5"]}]
+    report = run(OPERA, evals)
     assert report["moves"][0]["alternatives"] == [{"uci": "e2e4", "san": "e4", "w": 50.0}]
     assert any("offers material" in f for f in next(m for m in report["moves"] if m["san"] == "Nxb5")["tactics"])
     assert set(report["elo"]) == {"white", "black"}
@@ -447,3 +457,37 @@ def test_terminal_repetition_with_decisive_result_header_not_forced_draw():
     report = run(pgn, evals)
     assert report["moves"][-1]["badge"] == "best"
     assert report["moves"][-1]["evalWhite"] == 8.0
+
+
+def test_drawn_endgame_rook_liquidations_not_brilliant():
+    # Game 189746876260 ending: 53. Rxa2+ Kxa2 54. Kg7 Rxh7+ 55. Kxh7 1/2-1/2
+    fen0 = "R7/7P/6K1/8/8/8/pk6/7r w - - 5 53"
+    pgn = f'[FEN "{fen0}"]\n[SetUp "1"]\n\n53. Rxa2+ Kxa2 54. Kg7 Rxh7+ 55. Kxh7 1/2-1/2'
+    b = chess.Board(fen0)
+    fens = [b.fen()]
+    for uci in ("a8a2", "b2a2", "g6g7", "h1h7", "g7h7"):
+        b.push_uci(uci)
+        fens.append(b.fen())
+
+    # Live two-pass case: non-PV1 0.00 moves (single line before Rxa2+ and Rxh7+), only Kg7 is unique.
+    live_evals = [
+        {"fen": fens[0], "lines": [{"uci": "g6g7", "cp": 0, "pv": ["g6g7"]}]},
+        {"fen": fens[1], "lines": [{"uci": "b2a2", "cp": 0, "pv": ["b2a2"]}]},
+        {"fen": fens[2], "lines": [{"uci": "g6g7", "cp": 0, "pv": ["g6g7"]}, {"uci": "g6f5", "cp": -471, "pv": ["g6f5"]}]},
+        {"fen": fens[3], "lines": [{"uci": "h1g1", "cp": 0, "pv": ["h1g1"]}]},
+        {"fen": fens[4], "lines": [{"uci": "g7h7", "cp": 0, "pv": ["g7h7"]}]},
+        {"fen": fens[5], "lines": [{"uci": "a2b3", "cp": 0, "pv": ["a2b3"]}]},
+    ]
+    live_report = run(pgn, live_evals)
+    assert live_report["moves"][0]["san"] == "Rxa2+" and live_report["moves"][0]["badge"] != "brilliant"
+    assert live_report["moves"][2]["san"] == "Kg7" and live_report["moves"][2]["badge"] == "great"
+    assert live_report["moves"][3]["san"] == "Rxh7+" and live_report["moves"][3]["badge"] != "brilliant"
+
+    # MultiPV=2 case where Rxa2+ and Rxh7+ are PV1 alongside another 0.00 drawing move.
+    mpv2_evals = [dict(e) for e in live_evals]
+    mpv2_evals[0] = {"fen": fens[0], "lines": [{"uci": "a8a2", "cp": 0, "pv": ["a8a2"]}, {"uci": "g6g7", "cp": 0, "pv": ["g6g7"]}]}
+    mpv2_evals[3] = {"fen": fens[3], "lines": [{"uci": "h1h7", "cp": 0, "pv": ["h1h7"]}, {"uci": "h1g1", "cp": 0, "pv": ["h1g1"]}]}
+    mpv2_report = run(pgn, mpv2_evals)
+    assert mpv2_report["moves"][0]["badge"] == "best"
+    assert mpv2_report["moves"][2]["badge"] == "great"
+    assert mpv2_report["moves"][3]["badge"] == "best"

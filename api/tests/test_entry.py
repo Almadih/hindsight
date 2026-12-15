@@ -64,7 +64,10 @@ def _req(ip="1.2.3.4"):
 
 def test_analyze_lifecycle_cache_rate_limit_and_fresh():
     env = _env()
-    evals = [PositionEval(**e) for e in synthetic_evals(OPERA)]
+    raw_evals = synthetic_evals(OPERA)
+    raw_evals[18]["lines"] = [{"uci": "c3b5", "cp": 200, "pv": ["c3b5"]}]
+    raw_evals[19]["lines"] = [{"uci": "c6b5", "cp": -200, "pv": ["c6b5"]}]
+    evals = [PositionEval(**e) for e in raw_evals]
 
     # Uncached without evals -> 404
     with pytest.raises(HTTPException) as exc:

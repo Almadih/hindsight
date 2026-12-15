@@ -165,12 +165,12 @@ void main() {
     expect(ply0.lines.single.pv, ['a1a2', 'b1b2', 'c1c2']);
   });
 
-  test('needsSecondLine matches great and Retry triggers', () {
+  test('needsSecondLine matches great, brilliant, and Retry triggers', () {
     const eq = EngineLine(uci: 'e2e4', cp: 20, pv: ['e2e4']);
     const won = EngineLine(uci: 'e2e4', cp: 1200, pv: ['e2e4']); // w > 98%
     const losing = EngineLine(uci: 'e2e4', cp: -500, pv: ['e2e4']); // w < 20%
 
-    // Great candidate: played best, not check, not recapture, wBefore < 98
+    // Played best: needs PV2 for wBefore < 98% and mate sacrifices, skips checkmate and non-mate >= 98%.
     expect(
       needsSecondLine(
         bestBefore: eq,
@@ -178,33 +178,26 @@ void main() {
         afterCheckmate: false,
         afterDraw: false,
         playedBest: true,
-        wasInCheck: false,
-        isRecapture: false,
       ),
       isTrue,
     );
-    // Excluded from great: recapture, check, or already won (>= 98%)
     expect(
       needsSecondLine(
-        bestBefore: eq,
-        bestAfter: const EngineLine(uci: 'e7e5', cp: -20, pv: ['e7e5']),
+        bestBefore: const EngineLine(uci: 'h5f7', mate: 3, pv: ['h5f7']),
+        bestAfter: const EngineLine(uci: 'e8f7', mate: -2, pv: ['e8f7']),
         afterCheckmate: false,
         afterDraw: false,
         playedBest: true,
-        wasInCheck: true,
-        isRecapture: false,
       ),
-      isFalse,
+      isTrue,
     );
     expect(
       needsSecondLine(
-        bestBefore: eq,
-        bestAfter: const EngineLine(uci: 'e7e5', cp: -20, pv: ['e7e5']),
-        afterCheckmate: false,
+        bestBefore: const EngineLine(uci: 'h5f7', mate: 1, pv: ['h5f7']),
+        bestAfter: null,
+        afterCheckmate: true,
         afterDraw: false,
         playedBest: true,
-        wasInCheck: false,
-        isRecapture: true,
       ),
       isFalse,
     );
@@ -215,26 +208,32 @@ void main() {
         afterCheckmate: false,
         afterDraw: false,
         playedBest: true,
-        wasInCheck: false,
-        isRecapture: false,
       ),
       isFalse,
     );
 
-    // Retry candidate: not best and dw >= 6%
+    // Retry candidate: not best and dw >= 5% (cp 100 -> 0 => dw ~9.1%, cp 60 -> 0 => dw ~5.5%)
     expect(
       needsSecondLine(
-        bestBefore: eq,
-        bestAfter: const EngineLine(uci: 'e7e5', cp: 150, pv: ['e7e5']),
+        bestBefore: const EngineLine(uci: 'e2e4', cp: 100, pv: ['e2e4']),
+        bestAfter: const EngineLine(uci: 'e7e5', cp: 0, pv: ['e7e5']),
         afterCheckmate: false,
         afterDraw: false,
         playedBest: false,
-        wasInCheck: false,
-        isRecapture: false,
       ),
       isTrue,
     );
-    // Good non-best move (dw < 6%) skips Pass 2
+    expect(
+      needsSecondLine(
+        bestBefore: const EngineLine(uci: 'e2e4', cp: 60, pv: ['e2e4']),
+        bestAfter: const EngineLine(uci: 'e7e5', cp: 0, pv: ['e7e5']),
+        afterCheckmate: false,
+        afterDraw: false,
+        playedBest: false,
+      ),
+      isTrue,
+    );
+    // Good non-best move (dw < 5%) skips Pass 2
     expect(
       needsSecondLine(
         bestBefore: eq,
@@ -242,8 +241,6 @@ void main() {
         afterCheckmate: false,
         afterDraw: false,
         playedBest: false,
-        wasInCheck: false,
-        isRecapture: false,
       ),
       isFalse,
     );
@@ -255,12 +252,30 @@ void main() {
         afterCheckmate: false,
         afterDraw: false,
         playedBest: false,
-        wasInCheck: false,
-        isRecapture: false,
       ),
       isTrue,
     );
-    // Missed fast mate (M2 -> non-mate) triggers Retry even if still winning
+    // Keeping M2 within <= 3 (M2 -> M3) stays covered without Pass 2; M2 -> M4 or non-mate triggers Pass 2
+    expect(
+      needsSecondLine(
+        bestBefore: const EngineLine(uci: 'd1h5', mate: 2, pv: ['d1h5']),
+        bestAfter: const EngineLine(uci: 'e7e5', mate: -3, pv: ['e7e5']),
+        afterCheckmate: false,
+        afterDraw: false,
+        playedBest: false,
+      ),
+      isFalse,
+    );
+    expect(
+      needsSecondLine(
+        bestBefore: const EngineLine(uci: 'd1h5', mate: 2, pv: ['d1h5']),
+        bestAfter: const EngineLine(uci: 'e7e5', mate: -4, pv: ['e7e5']),
+        afterCheckmate: false,
+        afterDraw: false,
+        playedBest: false,
+      ),
+      isTrue,
+    );
     expect(
       needsSecondLine(
         bestBefore: const EngineLine(uci: 'd1h5', mate: 2, pv: ['d1h5']),
@@ -268,8 +283,17 @@ void main() {
         afterCheckmate: false,
         afterDraw: false,
         playedBest: false,
-        wasInCheck: false,
-        isRecapture: false,
+      ),
+      isTrue,
+    );
+    // Walked into human-visible mate (mateAfter <= 3) when wBefore >= 15%
+    expect(
+      needsSecondLine(
+        bestBefore: const EngineLine(uci: 'e2e4', cp: 0, pv: ['e2e4']),
+        bestAfter: const EngineLine(uci: 'd8h4', mate: 2, pv: ['d8h4']),
+        afterCheckmate: false,
+        afterDraw: false,
+        playedBest: false,
       ),
       isTrue,
     );

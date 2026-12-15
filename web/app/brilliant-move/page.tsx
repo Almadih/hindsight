@@ -39,7 +39,7 @@ export default function BrilliantMove() {
   const reply = byPly(20);
 
   return (
-    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-11" updated="December 2026">
+    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-16" updated="December 2026">
       <section className={SECTION}>
         <h2 className={H2}>Does a brilliant move have to be a sacrifice?</h2>
         <p className={P}>
@@ -54,7 +54,7 @@ export default function BrilliantMove() {
           </span>
         </p>
         <p className={P}>
-          Simple trades, promotions, pieces that were already trapped, and sacrifices you immediately win straight back are excluded. Hindsight Chess reviews your
+          Simple trades, promotions, pieces that were already trapped, immediate liquidations into insufficient material, and sacrifices you immediately win straight back are excluded. Hindsight Chess reviews your
           Chess.com and Lichess games with{" "}
           <a href="https://stockfishchess.org/" className={A}>
             Stockfish 19
@@ -70,7 +70,7 @@ export default function BrilliantMove() {
           <Link href="/how-it-works" className={A}>
             how it works
           </Link>
-          . A move is Brilliant when all five conditions hold:
+          . A move is Brilliant when all six conditions hold:
         </p>
         <ul className="mt-4 max-w-[60ch] list-disc space-y-2 pl-6 text-lg text-muted">
           <li>It is the engine&rsquo;s best move, or ties it.</li>
@@ -78,13 +78,17 @@ export default function BrilliantMove() {
           <li>It loses less than 5% of your winning chances.</li>
           <li>You still have at least 45% winning chances after it (it cannot be a desperate blunder in a lost position).</li>
           <li>
+            It changes the outcome: either it leaves you with a real advantage (at least 55% winning chances), or it saves an equal or drawn position where the
+            second-best move is at least 10% worse (so giving up material in an already-drawn endgame does not count).
+          </li>
+          <li>
             The position was not already easily won. The engine&rsquo;s second-best line must stay under 85%, so a sacrifice is not credited when any move would
             have won.
           </li>
         </ul>
         <p className={P}>
           There is a near-best variant: a sacrifice that is not the engine&rsquo;s first choice still counts if it stays within 1.5% of the best line, leaves you
-          at 50% or more, and passes the same &ldquo;not already won&rdquo; check.
+          with at least 55% winning chances, and passes the same &ldquo;not already won&rdquo; check.
         </p>
         <p className={P}>
           This follows the same core idea as{" "}

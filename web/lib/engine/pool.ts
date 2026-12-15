@@ -118,14 +118,12 @@ export function needsSecondLine({
   afterCheckmate,
   afterDraw,
   playedBest,
-  isRecapture,
 }: {
   bestBefore: EngineLine;
   bestAfter: EngineLine | undefined;
   afterCheckmate: boolean;
   afterDraw: boolean;
   playedBest: boolean;
-  isRecapture: boolean;
 }): boolean {
   const mateBefore = bestBefore.mate;
   const mateAfter = afterCheckmate || afterDraw ? undefined : bestAfter?.mate;
@@ -139,8 +137,8 @@ export function needsSecondLine({
   const dw = Math.max(0, wBefore - wAfter);
 
   if (playedBest) {
-    // Brilliant/great checks use PV2 (non-forced check evasions with pv_gap >= 16%, mate sacrifices).
-    return !afterCheckmate && !isRecapture && (wBefore < 98.0 || (mateBefore !== undefined && mateBefore > 0));
+    // Brilliant/great checks use PV2 (including check evasions, mate sacrifices, and recapture sacrifices).
+    return !afterCheckmate && (wBefore < 98.0 || (mateBefore !== undefined && mateBefore > 0));
   }
 
   // Retry & classification thresholds aligned with api/src/review/classify.py.
@@ -171,18 +169,14 @@ export function needsSecondLine({
   return false;
 }
 
-function playedMove(before: Chess, after: Chess): { uci: string; to: string; isCapture: boolean } | null {
+function playedMove(before: Chess, after: Chess): string | null {
   const targetBoardTurn = after.fen().split(" ").slice(0, 2).join(" ");
   for (const m of before.moves({ verbose: true })) {
     before.move(m);
     const matches = before.fen().split(" ").slice(0, 2).join(" ") === targetBoardTurn;
     before.undo();
     if (matches) {
-      return {
-        uci: m.from + m.to + (m.promotion ?? ""),
-        to: m.to,
-        isCapture: m.isCapture(),
-      };
+      return m.from + m.to + (m.promotion ?? "");
     }
   }
   return null;
@@ -565,18 +559,12 @@ export async function analyzePositions(
 
       if (twoPass) {
         const candidates: Array<{ idx: number; pv1: EngineLine; others: string[] }> = [];
-        let prevTo: string | null = null;
         for (let i = 0; i < fens.length - 1; i++) {
           const posBefore = positions[i];
           const posAfter = positions[i + 1];
           const ucis = allLegalUcis[i];
-          if (!posBefore || !posAfter || !ucis) {
-            prevTo = null;
-            continue;
-          }
+          if (!posBefore || !posAfter || !ucis) continue;
           const played = playedMove(posBefore, posAfter);
-          const isRecapture = Boolean(played && played.isCapture && prevTo !== null && played.to === prevTo);
-          prevTo = played?.to ?? null;
           if (!played || ucis.length < 2) continue;
 
           const evBefore = results[i]!;
@@ -589,8 +577,7 @@ export async function analyzePositions(
               bestAfter: childEv.lines[0],
               afterCheckmate: posAfter.isCheckmate(),
               afterDraw: posAfter.isStalemate() || posAfter.isInsufficientMaterial(),
-              playedBest: played.uci === pv1.uci,
-              isRecapture,
+              playedBest: played === pv1.uci,
             })
           ) {
             continue;

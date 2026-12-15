@@ -96,8 +96,6 @@ bool needsSecondLine({
   required bool afterCheckmate,
   required bool afterDraw,
   required bool playedBest,
-  required bool wasInCheck,
-  required bool isRecapture,
 }) {
   final mateBefore = bestBefore.mate;
   final mateAfter = (afterCheckmate || afterDraw) ? null : bestAfter?.mate;
@@ -111,25 +109,35 @@ bool needsSecondLine({
   final dw = max(0.0, wBefore - wAfter);
 
   if (playedBest) {
-    // Only the "great" badge uses PV2 when the player played PV1.
-    return !wasInCheck && !isRecapture && wBefore < 98.0;
+    // Brilliant/great checks use PV2 (including check evasions, mate sacrifices, and recapture sacrifices).
+    return !afterCheckmate && (wBefore < 98.0 || (mateBefore != null && mateBefore > 0));
   }
 
-  // Retry (alternatives[1]) is enabled for inaccuracy/mistake/miss/blunder.
-  if (dw >= 6.0) return true;
+  // Retry & classification thresholds aligned with api/src/review/classify.py.
+  if (dw >= 5.0) return true;
   final afterIsMate = afterCheckmate || mateAfter != null;
   final cpLoss = (mateBefore != null && afterIsMate) ? max(0, cpBefore + cpAfter) : max(0, feltBefore + feltAfter);
   if (wBefore < 20.0 && cpLoss >= 50) return true;
   if (mateBefore != null && mateBefore > 0 && mateBefore <= 2) {
-    final hasMate = afterCheckmate || (mateAfter != null && mateAfter < 0);
-    final afterMate = afterCheckmate ? 0 : (mateAfter != null ? -mateAfter : null);
-    final deliveredFastMate = hasMate && (afterMate == 0 || (afterMate != null && afterMate > 0 && afterMate <= 1));
-    if (!deliveredFastMate) return true;
+    final keptFastMate = mateBefore == 1
+        ? afterCheckmate
+        : afterCheckmate || (mateAfter != null && mateAfter < 0 && -mateAfter <= 3);
+    if (!keptFastMate) return true;
   }
+
+  // Walked into a human-visible mate (<= 3 moves) when not already getting mated.
+  if (mateAfter != null &&
+      mateAfter > 0 &&
+      mateAfter <= _humanMate &&
+      !(mateBefore != null && mateBefore < 0) &&
+      wBefore >= 15.0) {
+    return true;
+  }
+
   return false;
 }
 
-({String uci, Square to, bool isCapture})? _playedMove(Position before, Position after) {
+String? _playedMove(Position before, Position after) {
   for (final entry in before.legalMoves.entries) {
     final from = entry.key;
     final isPawn = before.board.roleAt(from) == Role.pawn;
@@ -140,8 +148,7 @@ bool needsSecondLine({
       for (final m in moves) {
         final next = before.play(m);
         if (next.board == after.board && next.turn == after.turn) {
-          final isCapture = before.board.sideAt(to) == before.turn.opposite || (isPawn && from.file != to.file);
-          return (uci: standardUci(before, m), to: to, isCapture: isCapture);
+          return standardUci(before, m);
         }
       }
     }
@@ -314,11 +321,8 @@ Future<List<PositionEval>> analyzePositions(
 
       if (twoPass) {
         final candidates = <(int idx, EngineLine pv1, List<String> others)>[];
-        Square? prevTo;
         for (var i = 0; i < fens.length - 1; i++) {
           final played = _playedMove(positions[i], positions[i + 1]);
-          final isRecapture = played != null && played.isCapture && prevTo != null && played.to == prevTo;
-          prevTo = played?.to;
           if (played == null || allLegalUcis[i].length < 2) continue;
           final evBefore = results[i]!;
           if (evBefore.lines.length != 1) continue;
@@ -330,9 +334,7 @@ Future<List<PositionEval>> analyzePositions(
             bestAfter: childEv.lines.firstOrNull,
             afterCheckmate: childPos.isCheckmate,
             afterDraw: childPos.isStalemate || childPos.isInsufficientMaterial,
-            playedBest: played.uci == pv1.uci,
-            wasInCheck: positions[i].isCheck,
-            isRecapture: isRecapture,
+            playedBest: played == pv1.uci,
           )) {
             continue;
           }
