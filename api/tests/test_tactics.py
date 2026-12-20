@@ -202,3 +202,9 @@ def test_abandoned_defender_positional_cues_and_inaccuracy():
     assert describe(b_eg, b_eg.parse_san("Kf1"), "mistake", "e1e2", None, None, None, phase="endgame") == [
         "Ke2 activates the king for the endgame"
     ]
+
+
+def test_allowed_en_passant_capture_names_the_pawn():
+    b = chess.Board("4k3/3p4/8/4P3/8/8/8/4K3 b - - 0 1")
+    facts = describe(b, chess.Move.from_uci("d7d5"), "mistake", "e8f7", "e5d6", None, None)
+    assert "it allows exd6, winning the pawn" in facts

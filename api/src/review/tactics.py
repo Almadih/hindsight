@@ -29,7 +29,8 @@ def _piece(board: chess.Board, sq: chess.Square) -> str:
 
 def _wins(board: chess.Board, move: chess.Move, gain: int) -> str:
     """'the knight' when the captured piece is won outright, 'material' when the exchanges only net part of it."""
-    return f"the {NAME[board.piece_type_at(move.to_square)]}" if gain >= VALUE[board.piece_type_at(move.to_square)] else "material"
+    taken = chess.PAWN if board.is_en_passant(move) else board.piece_type_at(move.to_square)  # en passant's target square is empty
+    return f"the {NAME[taken]}" if gain >= VALUE[taken] else "material"
 
 
 def _mate(n: int) -> str:
