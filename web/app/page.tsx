@@ -299,15 +299,38 @@ export default function Home() {
               <p className="mt-4 max-w-[38ch] text-lg text-pretty text-muted">
                 Every move gets one, measured by how much of your winning chances it kept or gave away.
               </p>
-              <p className="mt-4 max-w-[38ch] text-pretty text-muted">
-                <Link href="/brilliant-move" className="underline decoration-line underline-offset-4 hover:text-fg">
-                  What makes a move brilliant
-                </Link>{" "}
-                &middot;{" "}
-                <Link href="/how-it-works" className="underline decoration-line underline-offset-4 hover:text-fg">
-                  The full method
-                </Link>
-              </p>
+              <ul className="mt-4 max-w-[38ch] space-y-1.5 text-pretty text-muted">
+                <li>
+                  <Link href="/brilliant-move" className="underline decoration-line underline-offset-4 hover:text-fg">
+                    Can you get a brilliant without sacrificing?
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/great-move" className="underline decoration-line underline-offset-4 hover:text-fg">
+                    What is a great move in chess?
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/miss-in-chess" className="underline decoration-line underline-offset-4 hover:text-fg">
+                    What a miss (missed win) means
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/blunder-mistake-inaccuracy" className="underline decoration-line underline-offset-4 hover:text-fg">
+                    Blunder vs mistake vs inaccuracy
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/chess-accuracy" className="underline decoration-line underline-offset-4 hover:text-fg">
+                    How chess accuracy is calculated
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/how-it-works" className="underline decoration-line underline-offset-4 hover:text-fg">
+                    The full method
+                  </Link>
+                </li>
+              </ul>
             </div>
             <VerdictLadder />
           </div>

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BADGE } from "@/lib/review";
 import type { Badge } from "@/lib/types";
 import { BadgeIcon } from "../BadgeIcon";
@@ -16,6 +17,16 @@ const SCALE: { badge: Badge; lost: string }[] = [
   { badge: "blunder", lost: "28%+" },
 ];
 
+// Verdicts with their own guide page; linking them from the homepage body helps those pages rank.
+const GUIDE: Partial<Record<Badge, string>> = {
+  brilliant: "/brilliant-move",
+  great: "/great-move",
+  inaccuracy: "/blunder-mistake-inaccuracy",
+  mistake: "/blunder-mistake-inaccuracy",
+  miss: "/miss-in-chess",
+  blunder: "/blunder-mistake-inaccuracy",
+};
+
 /** Every verdict as one ladder, from keeping all your chances to throwing them away; Book sits off the scale. */
 export function VerdictLadder() {
   return (
@@ -33,7 +44,13 @@ export function VerdictLadder() {
             <BadgeIcon badge={badge} size={40} className="relative" />
             <div className="min-w-0">
               <p className="text-lg font-bold" style={{ color: BADGE[badge].color }}>
-                {BADGE[badge].label}
+                {GUIDE[badge] ? (
+                  <Link href={GUIDE[badge]} className="underline decoration-current/30 underline-offset-4 hover:decoration-current">
+                    {BADGE[badge].label}
+                  </Link>
+                ) : (
+                  BADGE[badge].label
+                )}
               </p>
               <p className="text-pretty text-muted">{BADGE[badge].rule}</p>
             </div>
