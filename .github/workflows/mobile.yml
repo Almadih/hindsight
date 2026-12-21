@@ -145,7 +145,7 @@ jobs:
             --remote \
             --file build/app/outputs/flutter-apk/hindsight.apk \
             --content-type application/vnd.android.package-archive \
-            --content-disposition 'attachment; filename="hindsight.apk"' \
+            --content-disposition "attachment; filename=\"hindsight-$GITHUB_REF_NAME.apk\"" \
             --cache-control 'public, max-age=31536000, immutable'
           npx --yes wrangler@4 kv key put apk:android:latest "$GITHUB_REF_NAME" \
             --namespace-id 29616266b5914ba6b52a582343358631 --remote
