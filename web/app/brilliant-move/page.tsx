@@ -8,9 +8,9 @@ import { pageMeta } from "@/lib/site";
 
 const PATH = "/brilliant-move";
 const TITLE = "What makes a move brilliant in chess";
-const META_TITLE = "Brilliant Move in Chess: Rules & Rarity";
+const META_TITLE = "Brilliant Move in Chess: Sacrifice Needed?";
 const DESCRIPTION =
-  "Does a brilliant move have to be a sacrifice, how rare is one, and how is it better than a best move? Exact rules, Chess.com comparison, and Morphy's 10. Nxb5.";
+  "Can you get a brilliant without sacrificing? How to identify a brilliant move, how rare it is, and the exact rules vs Chess.com. Check your own games free.";
 
 export const metadata = pageMeta(PATH, META_TITLE, DESCRIPTION);
 
@@ -39,7 +39,7 @@ export default function BrilliantMove() {
   const reply = byPly(20);
 
   return (
-    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-16" updated="December 2026">
+    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-21" updated="December 2026">
       <section className={SECTION}>
         <h2 className={H2}>Does a brilliant move have to be a sacrifice?</h2>
         <p className={P}>
@@ -197,7 +197,7 @@ export default function BrilliantMove() {
       </section>
 
       <section className={SECTION}>
-        <h2 className={H2}>How to find yours</h2>
+        <h2 className={H2}>How to identify a brilliant move in your games</h2>
         <p className={P}>
           <Link href="/" className={A}>Review a game</Link> and open the key moments. Brilliant and great moves are listed there next to your costliest errors. For the
           full routine, see <Link href="/how-to-review-a-chess-game" className={A}>how to review a chess game</Link>, and for how the rest of the verdicts feed your

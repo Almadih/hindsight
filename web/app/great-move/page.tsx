@@ -8,9 +8,9 @@ import { pageMeta } from "@/lib/site";
 
 const PATH = "/great-move";
 const TITLE = "What is a great move in chess?";
-const META_TITLE = "Great Move in Chess: Meaning, Rules & Rarity";
+const META_TITLE = "What Is a Great Move in Chess? Rules & Rarity";
 const DESCRIPTION =
-  "A great move is the only good move: the engine's best, with every alternative at least 10% worse. Exact rules, why they are rare, and great vs brilliant vs best.";
+  "A great move (!) is the only move that holds: every alternative is at least 10% worse. How rare it is, great vs best, and a free check of your own games.";
 
 export const metadata = pageMeta(PATH, META_TITLE, DESCRIPTION);
 
@@ -30,7 +30,7 @@ const GREAT = DEMO.moves.find((m) => m.badge === "great");
 
 export default function GreatMove() {
   return (
-    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-11" updated="December 2026">
+    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-21" updated="December 2026">
       <section className={SECTION}>
         <h2 className={H2}>What is a great move in chess?</h2>
         <p className={P}>
@@ -96,7 +96,7 @@ export default function GreatMove() {
       </section>
 
       <section className={SECTION}>
-        <h2 className={H2}>Great vs brilliant vs best</h2>
+        <h2 className={H2}>Is great better than best in chess?</h2>
         <p className={P}>
           All three are the engine&rsquo;s top choice. The difference is what makes the move stand out. Best means no other move is better. Great means every
           other move is clearly worse. Brilliant means a sound piece sacrifice; the details are on{" "}

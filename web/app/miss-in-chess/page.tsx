@@ -6,9 +6,9 @@ import { pageMeta } from "@/lib/site";
 
 const PATH = "/miss-in-chess";
 const TITLE = "What is a miss in chess?";
-const META_TITLE = "Miss in Chess: What It Means in Game Review";
+const META_TITLE = "Miss in Chess: Missed Wins in Game Review";
 const DESCRIPTION =
-  "A miss in chess is a failed chance to punish your opponent. See the four exact rules, how a miss differs from a blunder, and how to stop missing wins.";
+  "A miss in chess is a missed win: a chance to punish your opponent that you let slip. The four exact rules, miss vs blunder, and a free check of your games.";
 
 export const metadata = pageMeta(PATH, META_TITLE, DESCRIPTION);
 
@@ -22,11 +22,11 @@ const COMPARISON = [
 
 export default function MissInChess() {
   return (
-    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-11" updated="December 2026">
+    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-21" updated="December 2026">
       <section className={SECTION}>
         <h2 className={H2}>What is a miss in chess?</h2>
         <p className={P}>
-          A miss is a failure to punish. Your opponent slipped (or you had a winning shot or a mate on the board) and you did not take it, but you are not losing
+          A miss is a missed win, or more broadly a failure to punish. Your opponent slipped (or you had a winning shot or a mate on the board) and you did not take it, but you are not losing
           because of it. You are still in the game; you just let a better result get away.
         </p>
         <p className={`${P} flex items-center gap-3`}>
