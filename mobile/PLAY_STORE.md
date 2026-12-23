@@ -13,7 +13,7 @@ Hindsight: Chess Game Review
 **Short description** (max 80)
 
 ```text
-See where your chess game turned: every move rated, every mistake explained.
+See where your chess game turned: every move rated, key mistakes explained.
 ```
 
 **Full description** (max 4000)
@@ -68,7 +68,7 @@ Hindsight is open source under the GPLv3. It is an independent project, not affi
 | Feature graphic (1024 x 500) | `promo/store/out/feature.png` (local, not in git) |
 | Phone screenshots, in order | `promo/store/out/01.png` to `07.png` (local, not in git) |
 
-**Release notes for 1.1.2** (max 500)
+**Release notes for 1.1.3** (max 500)
 
 ```text
 First release on Google Play. Review your chess games move by move: ratings for every move, accuracy, coach notes and a chance to retry your mistakes.
