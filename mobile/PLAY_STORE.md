@@ -49,7 +49,7 @@ GOOD TO KNOW
 • Hindsight is free, with no ads. You can run up to 60 new reviews a day.
 • An internet connection is needed to load games and create reviews.
 • Reviews are shared: once a game is reviewed, anyone can open that review. Don't put private information in a PGN.
-• Coach notes are AI-generated and can be wrong. You can report a note from the review menu.
+• Coach notes are AI-generated and can be wrong. You can report a note, a game or a player from the review menu.
 
 Hindsight is open source under the GPLv3. It is an independent project, not affiliated with or endorsed by Chess.com or Lichess.
 ```
@@ -68,7 +68,7 @@ Hindsight is open source under the GPLv3. It is an independent project, not affi
 | Feature graphic (1024 x 500) | `promo/store/out/feature.png` (local, not in git) |
 | Phone screenshots, in order | `promo/store/out/01.png` to `07.png` (local, not in git) |
 
-**Release notes for 1.1.3** (max 500)
+**Release notes for 1.1.4** (max 500)
 
 ```text
 First release on Google Play. Review your chess games move by move: ratings for every move, accuracy, coach notes and a chance to retry your mistakes.
@@ -110,10 +110,17 @@ Why **Approximate location** is not selected: Google requires it only when locat
 | Advertising ID | Not used |
 | News, health, financial features, government app | No to all |
 
-**Content rating questionnaire:** choose the category for utility, productivity or other apps. Answer no to violence, sexual content, language, drugs, gambling, purchases and location sharing. Users can't message each other. If it asks whether users can share content they provide with others, answer yes: reviews are public.
+**Content rating questionnaire:** choose the category for utility, productivity or other apps. Answer no to violence, sexual content, language, drugs, gambling, purchases and location sharing. Users can't message each other. Answer yes to:
+
+- Users can share content with others: reviews are public.
+- Users can block and report other users or their content (from 1.1.4): both are in the review menu.
+- Online content: coach notes are AI-generated.
+- News or educational product: Google counts apps that teach.
+
+**Reports:** check them often, because Google expects timely action: `python3 api/scripts/moderate.py list`
 
 **Note to the reviewer**
 
 ```text
-No login is needed. Tap "Try a demo review" on the home screen for a full review straight away. To review a real game, choose Lichess or Chess.com, enter any public username and pick a game. Coach notes are AI-generated; to report one, open a review, open the menu and tap "Report AI coach note".
+No login is needed. Tap "Try a demo review" on the home screen for a full review straight away. To review a real game, choose Lichess or Chess.com, enter any public username and pick a game. Coach notes are AI-generated; to report one, open a review, open the menu and tap "Report AI coach note". The same menu has "Report game or player" and "Block player". Before the first review, the app asks the user to accept the terms.
 ```

@@ -90,7 +90,7 @@ void main() {
     await expectLater(api.fetchGameByUrl('https://lichess.org/abcd1234'), throwsA(isA<api.ApiError>()));
   });
 
-  test('reportCoachNote posts game_hash, ply, and reason to /api/report', () async {
+  test('report posts game_hash, ply, and reason to /api/report', () async {
     final prev = api.client;
     addTearDown(() => api.client = prev);
     api.client = MockClient((req) async {
@@ -99,6 +99,6 @@ void main() {
       expect(jsonDecode(req.body), {'game_hash': 'a' * 64, 'ply': 12, 'reason': 'Offensive or inappropriate'});
       return http.Response('{"ok":true}', 200);
     });
-    await api.reportCoachNote('a' * 64, 12, 'Offensive or inappropriate');
+    await api.report('a' * 64, 12, 'Offensive or inappropriate');
   });
 }

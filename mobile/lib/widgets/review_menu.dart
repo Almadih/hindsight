@@ -10,7 +10,8 @@ import '../review_logic.dart';
 import '../screens/analyzing.dart';
 
 const _qualities = {'quick': 'Quick (depth 14)', 'standard': 'Standard (depth 16)', 'deep': 'Deep (depth 18)'};
-const _reportReasons = ['Offensive or inappropriate', 'Inaccurate or misleading', 'Other'];
+const _noteReasons = ['Offensive or inappropriate', 'Inaccurate or misleading', 'Other'];
+const _contentReasons = ['Offensive or inappropriate', 'Harassment or impersonation', 'Private information', 'Other'];
 
 /// Overflow menu shared by the review screens: share link, private re-analysis, analysis quality.
 class ReviewMenu extends StatelessWidget {
@@ -63,21 +64,57 @@ class ReviewMenu extends StatelessWidget {
     }
   }
 
-  Future<void> _report(BuildContext context) async {
+  /// The named players, by side. A PGN can leave a name out or write it as "?".
+  Map<String, String> get _players => {
+        for (final side in ['White', 'Black'])
+          if ((report.headers[side] ?? '').trim() case final name when name.isNotEmpty && name != '?') side: name,
+      };
+
+  Future<T?> _pick<T>(BuildContext context, String title, Map<T, String> options) => showDialog<T>(
+        context: context,
+        builder: (c) => SimpleDialog(
+          title: Text(title),
+          children: [
+            for (final o in options.entries)
+              SimpleDialogOption(onPressed: () => Navigator.pop(c, o.key), child: Text(o.value, maxLines: 2, overflow: TextOverflow.ellipsis)),
+          ],
+        ),
+      );
+
+  Future<void> _reportNote(BuildContext context) async {
+    final reason = await _pick(context, 'Report AI coach note', {for (final r in _noteReasons) r: r});
+    if (reason != null && context.mounted) await _send(context, ply, reason);
+  }
+
+  Future<void> _reportContent(BuildContext context) async {
+    final target = await _pick(context, 'What do you want to report?', {
+      'Game': 'This game',
+      for (final p in _players.entries) '${p.key} player': '${p.key}: ${p.value}',
+    });
+    if (target == null || !context.mounted) return;
+    final reason = await _pick(context, 'Why are you reporting it?', {for (final r in _contentReasons) r: r});
+    // The prefix tells these apart from coach note reports, which share the endpoint.
+    if (reason != null && context.mounted) await _send(context, 0, '$target: $reason');
+  }
+
+  Future<void> _block(BuildContext context, Map<String, String> players) async {
+    final nav = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (c) => SimpleDialog(
-        title: const Text('Report AI coach note'),
-        children: [
-          for (final r in _reportReasons)
-            SimpleDialogOption(onPressed: () => Navigator.pop(c, r), child: Text(r)),
-        ],
-      ),
-    );
-    if (reason == null) return;
+    final side = await _pick(context, 'Hide this player’s games on this phone?', {for (final p in players.entries) p.key: 'Block ${p.value}'});
+    if (side == null) return;
+    final name = players[side]!;
+    prefs.blockPlayer(name);
+    nav.popUntil((r) => r.isFirst);
+    messenger.showSnackBar(SnackBar(
+      content: Text('Blocked $name.', maxLines: 2, overflow: TextOverflow.ellipsis),
+      action: SnackBarAction(label: 'Undo', onPressed: () => prefs.unblockPlayer(name)),
+    ));
+  }
+
+  Future<void> _send(BuildContext context, int ply, String reason) async {
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await api.reportCoachNote(report.hash, ply, reason);
+      await api.report(report.hash, ply, reason);
       messenger.showSnackBar(const SnackBar(content: Text('Thanks, report submitted.')));
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(api.friendlyError(e))));
@@ -87,6 +124,8 @@ class ReviewMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final origin = originalGameUrl(report.headers);
+    final mine = {for (final u in prefs.myUsernames) u.toLowerCase()};
+    final others = {..._players}..removeWhere((_, name) => mine.contains(name.toLowerCase()));
     return PopupMenuButton<String>(
       onSelected: (v) {
         switch (v) {
@@ -101,7 +140,11 @@ class ReviewMenu extends StatelessWidget {
           case 'quality':
             _quality(context);
           case 'report':
-            _report(context);
+            _reportNote(context);
+          case 'report_content':
+            _reportContent(context);
+          case 'block':
+            _block(context, others);
         }
       },
       itemBuilder: (_) => [
@@ -111,6 +154,8 @@ class ReviewMenu extends StatelessWidget {
         const PopupMenuItem(value: 'reanalyze', child: Text('Re-analyze privately')),
         const PopupMenuItem(value: 'quality', child: Text('Analysis quality')),
         const PopupMenuItem(value: 'report', child: Text('Report AI coach note')),
+        const PopupMenuItem(value: 'report_content', child: Text('Report game or player')),
+        if (others.isNotEmpty) const PopupMenuItem(value: 'block', child: Text('Block player')),
       ],
     );
   }

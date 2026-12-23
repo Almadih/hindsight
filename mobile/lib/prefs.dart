@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Persisted settings; mirrors the web's localStorage keys (lib/me.ts, Review.tsx).
@@ -20,6 +21,25 @@ void rememberMe(String username) {
   final u = username.trim();
   if (u.isEmpty) return;
   prefs.setStringList('hindsight:me', [u, ...myUsernames.where((x) => x.toLowerCase() != u.toLowerCase())].take(5).toList());
+}
+
+/// Whether the user agreed to the terms, which Google Play requires before they can add games others can see.
+bool get termsAccepted => prefs.getBool('hindsight_terms_accepted') ?? false;
+set termsAccepted(bool v) => prefs.setBool('hindsight_terms_accepted', v);
+
+/// Players whose games are hidden on this device. Names are compared without case.
+final blockedChanged = ValueNotifier(0);
+List<String> get blockedPlayers => prefs.getStringList('hindsight:blocked') ?? const [];
+bool isBlocked(String? name) => name != null && blockedPlayers.any((b) => b.toLowerCase() == name.trim().toLowerCase());
+void blockPlayer(String name) {
+  if (isBlocked(name)) return;
+  prefs.setStringList('hindsight:blocked', [...blockedPlayers, name.trim()]);
+  blockedChanged.value++;
+}
+
+void unblockPlayer(String name) {
+  prefs.setStringList('hindsight:blocked', [for (final b in blockedPlayers) if (b.toLowerCase() != name.trim().toLowerCase()) b]);
+  blockedChanged.value++;
 }
 
 String get lastPlatform => prefs.getString('platform') ?? 'chesscom';

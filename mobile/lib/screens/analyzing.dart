@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../engine.dart';
@@ -39,7 +40,7 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> {
   @override
   void initState() {
     super.initState();
-    _run();
+    if (prefs.termsAccepted) _run();
   }
 
   @override
@@ -52,9 +53,12 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> {
     final cancel = _cancel.future;
     try {
       final game = parsePgn(widget.pgn);
+      checkBlocked([game.headers['White'], game.headers['Black']]);
       final fens = game.fens;
       final cached = widget.fresh ? null : await cachedReview(game.pgn);
       if (!mounted) return;
+      // The stored review can carry other names than this PGN: the hash covers only the moves.
+      if (cached != null) checkBlocked([cached.headers['White'], cached.headers['Black']]);
       if (cached != null) return _open(cached, fens[0], shared: true, linkable: true);
       setState(() {
         _fens = fens;
@@ -89,6 +93,48 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> {
     }
   }
 
+  void _agree() {
+    setState(() => prefs.termsAccepted = true);
+    _run();
+  }
+
+  Future<void> _openTerms() async {
+    const url = 'https://hindsight.almadih.dev/terms';
+    var ok = false;
+    try {
+      ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!ok && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Couldn’t open $url')));
+  }
+
+  /// Shown once, before the first review: every way to add a game goes through this screen.
+  Widget _terms() => Scaffold(
+        appBar: AppBar(title: const Text('Before your first review')),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Reviews are shared', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              const Text(
+                'Anyone can open a reviewed game and see its moves and player names. '
+                'Don’t add private information, or anything offensive, hateful, sexual, threatening or illegal. '
+                'We remove games that break these rules.',
+                style: TextStyle(fontSize: 16, height: 1.4),
+              ),
+              const SizedBox(height: 12),
+              const Text('You can report a game or block a player from the review menu.', style: TextStyle(fontSize: 16, height: 1.4)),
+              const SizedBox(height: 12),
+              Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _openTerms, child: const Text('Read the Terms of Service'))),
+              const SizedBox(height: 12),
+              const Text('By tapping I agree, you accept the Terms of Service.', style: TextStyle(color: Colors.white70)),
+              const SizedBox(height: 16),
+              GreenButton('I agree', onPressed: _agree),
+            ]),
+          ),
+        ),
+      );
+
   void _retry() {
     if (!_cancel.isCompleted) _cancel.complete();
     _cancel = Completer<void>();
@@ -119,6 +165,7 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!prefs.termsAccepted) return _terms();
     final String text;
     if (_error != null) {
       text = '';

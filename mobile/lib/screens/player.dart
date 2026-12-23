@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../models.dart';
 import '../nav.dart';
+import '../prefs.dart' show isBlocked;
 import '../theme.dart';
 import '../widgets/error_retry.dart';
 import 'analyzing.dart';
@@ -33,6 +34,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (_error != null) setState(() => _error = null);
     try {
       if (widget.platform != 'chesscom' && widget.platform != 'lichess') throw ApiError('This link is missing a platform or username.', 0);
+      checkBlocked([widget.username]);
       final p = await fetchPlayer(widget.platform, widget.username);
       if (mounted) setState(() => _p = p);
     } catch (e) {
@@ -108,7 +110,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         _card(
           'Reviewed games',
           Column(children: [
-            for (final g in p.history)
+            for (final g in p.history.where((g) => !isBlocked(g.opponent)))
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text('vs ${g.opponent}', maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -126,7 +128,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _card(
         'Recent games',
         Column(children: [
-          for (final g in p.games) _recent(g, p.username),
+          for (final g in p.games) if (!isBlocked(g.white.name) && !isBlocked(g.black.name)) _recent(g, p.username),
         ]),
       ),
       const Text(

@@ -82,8 +82,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool get _isLink => _platform == 'link';
 
+  void _refresh() => setState(() {});
+
+  @override
+  void initState() {
+    super.initState();
+    blockedChanged.addListener(_refresh);
+  }
+
   @override
   void dispose() {
+    blockedChanged.removeListener(_refresh);
     _name.dispose();
     _link.dispose();
     super.dispose();
@@ -191,6 +200,17 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     c.dispose();
     if (pgn != null && pgn.isNotEmpty && mounted) _analyze(pgn);
+  }
+
+  Future<void> _unblock() async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: const Text('Blocked players'),
+        children: [for (final b in blockedPlayers) SimpleDialogOption(onPressed: () => Navigator.pop(c, b), child: Text('Unblock $b'))],
+      ),
+    );
+    if (name != null) unblockPlayer(name);
   }
 
   Widget _h2(String t) => Padding(
@@ -305,6 +325,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 TextButton(onPressed: () => _push(const HowItWorksScreen()), child: const Text('How it works')),
                 TextButton(onPressed: () => _openUrl('https://hindsight.almadih.dev/privacy'), child: const Text('Privacy')),
                 TextButton(onPressed: () => _openUrl('https://hindsight.almadih.dev/terms'), child: const Text('Terms')),
+                if (blockedPlayers.isNotEmpty) TextButton(onPressed: _unblock, child: const Text('Blocked players')),
                 TextButton(
                   onPressed: () => showLicensePage(context: context, applicationName: 'Hindsight'),
                   child: const Text('Licenses'),
@@ -329,7 +350,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_loading) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
     if (_error != null) return ErrorRetry(error: _error!, onRetry: _submit, compact: true);
     if (_isLink) return const SizedBox.shrink();
-    final games = _games;
+    final games = _games?.where((g) => !isBlocked(g.white.name) && !isBlocked(g.black.name)).toList();
     if (games == null) return const SizedBox.shrink();
     if (games.isEmpty) return const Padding(padding: EdgeInsets.all(16), child: Text('No recent games found.'));
     return Column(children: [for (final g in games) ...[_tile(g), const Divider(height: 1)]]);

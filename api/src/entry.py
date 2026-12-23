@@ -206,7 +206,7 @@ async def review(game_hash: str = Path(pattern=r"^[0-9a-f]{64}$"), env=env):
 
 @app.post("/api/report")
 async def report_coach(req: CoachReportRequest, request: Request, env=env):
-    """Record a user report flagging an AI-generated coach note."""
+    """Record a user report on a coach note, or on a game or player: then `reason` starts with "Game: " or "White/Black player: "."""
     reason = req.reason.strip()
     if not reason:
         raise HTTPException(422, "Please choose or enter a reason")

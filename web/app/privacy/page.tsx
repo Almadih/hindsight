@@ -27,16 +27,16 @@ export default function PrivacyPolicy() {
           Stored reviews are kept until you ask us to remove them.
         </p>
         <p className={P}>
-          <strong>IP addresses (rate limiting &amp; abuse prevention):</strong> When you request a new game analysis or submit a coach-note report, we store
+          <strong>IP addresses (rate limiting &amp; abuse prevention):</strong> When you request a new game analysis or submit a report, we store
           your IP address temporarily in Cloudflare D1 to enforce per-connection rate limits (5 new analyses per minute, 60 per day; 10 reports per day). IP
           addresses older than 24 hours are erased the next time anyone runs a new analysis.
         </p>
         <p className={P}>
-          <strong>Coach-note reports:</strong> If you report an AI-generated coach note in the app, we store the game hash, move number (ply), your selected
-          reason, and the timestamp so we can review and improve coach quality.
+          <strong>Reports:</strong> If you report a coach note, game or player in the app, we store the game hash, move number (ply), your selected reason, and
+          the timestamp so we can review it, remove content that breaks our terms and improve coach quality.
         </p>
         <p className={P}>
-          <strong>On-device preferences:</strong> Recent usernames you look up (up to 5), your last chosen platform, engine depth, and sound setting are stored
+          <strong>On-device preferences:</strong> Recent usernames you look up (up to 5), your last chosen platform, engine depth, sound setting, blocked players and whether you accepted the terms are stored
           locally on your device (<code className="text-fg">localStorage</code> on the web, <code className="text-fg">SharedPreferences</code> on Android) and
           are never synced to an account.
         </p>

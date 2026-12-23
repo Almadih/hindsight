@@ -15,6 +15,7 @@ Future<void> openReviewByHash(BuildContext context, String hash, {int? ply}) asy
       messenger?.showSnackBar(const SnackBar(content: Text("This review isn't available.")));
       return;
     }
+    checkBlocked([report.headers['White'], report.headers['Black']]);
     final fen = report.headers['FEN'] ?? standardFen;
     nav.push(MaterialPageRoute(builder: (_) => ReviewSummaryScreen(report: report, startFen: fen)));
     if (ply != null) nav.push(MaterialPageRoute(builder: (_) => ReviewMovesScreen(report: report, startFen: fen, initialPly: ply)));

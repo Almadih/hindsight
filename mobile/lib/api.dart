@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import 'models.dart';
+import 'prefs.dart' show isBlocked;
 
 const apiBase = 'https://hindsight.almadih.dev';
 
@@ -103,8 +104,15 @@ Future<Report?> cachedReview(String pgn) async {
   }
 }
 
-/// Flags an AI-generated coach note for review (Google Play AI-Generated Content policy).
-Future<void> reportCoachNote(String gameHash, int ply, String reason) async {
+/// Throws if either player is blocked on this device, so no screen shows their games.
+void checkBlocked(Iterable<String?> names) {
+  for (final n in names) {
+    if (isBlocked(n)) throw ApiError('You blocked $n. To see their games, unblock them at the bottom of the home screen.', 0);
+  }
+}
+
+/// Flags a coach note, or a game or player (named in [reason]), for review (Google Play AI and user content policies).
+Future<void> report(String gameHash, int ply, String reason) async {
   await _request('/api/report', body: {'game_hash': gameHash, 'ply': ply, 'reason': reason});
 }
 
