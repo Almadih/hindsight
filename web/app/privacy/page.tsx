@@ -67,6 +67,8 @@ export default function PrivacyPolicy() {
         </p>
         <p className={P}>
           <strong>Shorebird:</strong> Used on Android to check for and download small over-the-air code bugfixes without requiring a full app store reinstall.
+          Each check sends the app version, platform, processor type and a random install ID, which Shorebird uses to count installs and roll out fixes. The ID
+          isn&rsquo;t derived from your device or linked to you, and it is reset when you uninstall the app or clear its data.
         </p>
       </section>
 
