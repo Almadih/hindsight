@@ -65,8 +65,8 @@ Hindsight is open source under the GPLv3. It is an independent project, not affi
 | Website | https://hindsight.almadih.dev |
 | Privacy policy | https://hindsight.almadih.dev/privacy |
 | App icon | `mobile/assets/brand/play-store-512.png` |
-| Feature graphic (1024 x 500) | To make |
-| Phone screenshots (at least 2) | To make |
+| Feature graphic (1024 x 500) | `promo/store/out/feature.png` (local, not in git) |
+| Phone screenshots, in order | `promo/store/out/01.png` to `07.png` (local, not in git) |
 
 **Release notes for 1.1.2** (max 500)
 
