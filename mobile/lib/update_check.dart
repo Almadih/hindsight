@@ -11,6 +11,9 @@ const _cooldown = Duration(minutes: 15);
 DateTime? _lastCheck;
 bool _dialogOpen = false;
 
+/// Google Play policy: apps it installed may only update through Play, never from our own APK link.
+bool isPlayInstall(PackageInfo info) => info.installerStore == 'com.android.vending';
+
 class UpdatePrompt {
   const UpdatePrompt({
     required this.required,
@@ -118,6 +121,7 @@ Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
   try {
     final info = await PackageInfo.fromPlatform();
     final config = await fetchAppConfig(version: info.version);
+    if (isPlayInstall(info)) return; // after the fetch, which also feeds the active-user count
     final prompt = evaluateUpdate(info.version, config, dismissedVersion: dismissedUpdateVersion);
     if (prompt == null || !context.mounted) return;
     await showUpdateDialog(context, prompt);

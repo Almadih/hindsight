@@ -1,7 +1,60 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hindsight/push.dart';
 
+class _FakeSettings extends Fake implements NotificationSettings {
+  _FakeSettings(this.authorizationStatus);
+  @override
+  final AuthorizationStatus authorizationStatus;
+}
+
+class _FakeMessaging extends Fake implements FirebaseMessaging {
+  _FakeMessaging(this.status);
+  final AuthorizationStatus status;
+  final calls = <String>[];
+
+  @override
+  Future<NotificationSettings> requestPermission({
+    bool alert = true,
+    bool announcement = false,
+    bool badge = true,
+    bool carPlay = false,
+    bool criticalAlert = false,
+    bool provisional = false,
+    bool sound = true,
+    bool providesAppNotificationSettings = false,
+  }) async => _FakeSettings(status);
+  @override
+  Future<void> subscribeToTopic(String topic) async => calls.add('+$topic');
+  @override
+  Future<void> unsubscribeFromTopic(String topic) async => calls.add('-$topic');
+  @override
+  Future<void> unregister() async => calls.add('unregister');
+}
+
 void main() {
+  group('syncPush', () {
+    test('sideloaded installs join the APK topic', () async {
+      final m = _FakeMessaging(AuthorizationStatus.authorized);
+      expect(await syncPush(m, playInstall: false), isTrue);
+      expect(m.calls, ['+all']);
+    });
+
+    test('Play installs leave the APK topic for their own', () async {
+      final m = _FakeMessaging(AuthorizationStatus.authorized);
+      expect(await syncPush(m, playInstall: true), isTrue);
+      expect(m.calls, ['-all', '+play']);
+    });
+
+    test('without permission nothing is subscribed', () async {
+      for (final s in [AuthorizationStatus.denied, AuthorizationStatus.deniedPermanently, AuthorizationStatus.notDetermined]) {
+        final m = _FakeMessaging(s);
+        expect(await syncPush(m, playInstall: false), isFalse);
+        expect(m.calls, ['unregister']);
+      }
+    });
+  });
+
   group('parseNotificationUrl', () {
     test('accepts valid https URLs', () {
       final uri = parseNotificationUrl({'url': 'https://example.com/announcement'});

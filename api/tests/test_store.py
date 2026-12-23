@@ -55,8 +55,8 @@ class FakeD1:
         return self.conn.execute("SELECT COUNT(*) FROM analysis_requests WHERE ip = ?", (ip,)).fetchone()[0]
 
 
-def allow(db, ip, now, force_prune=False):
-    return asyncio.run(allow_analysis(db, ip, now, force_prune=force_prune))
+def allow(db, ip, now):
+    return asyncio.run(allow_analysis(db, ip, now))
 
 
 def test_per_minute_limit_and_reset():
@@ -75,7 +75,7 @@ def test_per_day_limit_and_pruning():
         assert allow(db, "1.1.1.1", t)
         t += 61
     assert not allow(db, "1.1.1.1", t)
-    assert allow(db, "1.1.1.1", DAY + 61, force_prune=True)  # the oldest request has aged out
+    assert allow(db, "1.1.1.1", DAY + 61)  # the oldest request has aged out
     assert db.count("1.1.1.1") <= PER_DAY  # rows older than a day are deleted
 
 
@@ -140,3 +140,12 @@ def test_add_coach_report_and_daily_limit():
     # Other IPs are unaffected, and the limit resets after 24 hours.
     assert asyncio.run(add_coach_report(db, h, 1, "Offensive", "2.2.2.2", 1000)) is True
     assert asyncio.run(add_coach_report(db, h, 1, "Inaccurate", "1.1.1.1", 1000 + DAY + 1)) is True
+
+
+def test_report_ips_are_blanked_after_a_day_but_reports_stay():
+    db = FakeD1()
+    h = "a" * 64
+    asyncio.run(add_coach_report(db, h, 1, "Offensive", "1.1.1.1", 1000))
+    asyncio.run(add_coach_report(db, h, 2, "Offensive", "2.2.2.2", 1001))
+    assert allow(db, "3.3.3.3", 1000 + DAY)
+    assert db.conn.execute("SELECT ply, ip FROM coach_reports ORDER BY ply").fetchall() == [(1, ""), (2, "2.2.2.2")]

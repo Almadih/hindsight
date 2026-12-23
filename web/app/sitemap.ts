@@ -16,7 +16,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE}/blunder-mistake-inaccuracy`, lastModified: "2026-12-11" },
     { url: `${SITE}/miss-in-chess`, lastModified: "2026-12-21" },
     { url: `${SITE}/game-rating`, lastModified: "2026-12-11" },
-    { url: `${SITE}/privacy`, lastModified: "2026-12-02" },
-    { url: `${SITE}/terms`, lastModified: "2026-11-24" },
+    { url: `${SITE}/privacy`, lastModified: "2026-12-23" },
+    { url: `${SITE}/terms`, lastModified: "2026-12-23" },
   ];
 }

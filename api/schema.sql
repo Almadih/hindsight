@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS coach_reports (
     game_hash TEXT NOT NULL,
     ply INTEGER NOT NULL,
     reason TEXT NOT NULL,
-    ip TEXT NOT NULL,
+    ip TEXT NOT NULL,                    -- blanked after a day (store.allow_analysis)
     created_at INTEGER NOT NULL          -- unix seconds
 );
 

@@ -9,7 +9,7 @@ export const metadata = pageMeta(PATH, TITLE, DESCRIPTION);
 
 export default function PrivacyPolicy() {
   return (
-    <ArticleShell type="WebPage" path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-02" updated="December 2, 2026">
+    <ArticleShell type="WebPage" path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-23" updated="December 23, 2026">
       <section className={SECTION}>
         <h2 className={H2}>Overview</h2>
         <p className={P}>
@@ -24,11 +24,12 @@ export default function PrivacyPolicy() {
           <strong>Chess games and reviews (publicly shared):</strong> When you analyze a game, the PGN, player usernames, ratings, and generated review are
           stored in our database (Cloudflare D1) under a deterministic hash of the game. Once a game is reviewed, anyone with the review link or who looks up
           that game or player can view the cached review. If you use &ldquo;Re-analyze privately&rdquo;, your analysis is returned only to you and is not saved.
+          Stored reviews are kept until you ask us to remove them.
         </p>
         <p className={P}>
           <strong>IP addresses (rate limiting &amp; abuse prevention):</strong> When you request a new game analysis or submit a coach-note report, we store
-          your IP address temporarily in Cloudflare D1 to enforce per-connection rate limits (5 new analyses per minute, 60 per day; 10 reports per day). Rate-limit
-          records older than 24 hours are automatically pruned.
+          your IP address temporarily in Cloudflare D1 to enforce per-connection rate limits (5 new analyses per minute, 60 per day; 10 reports per day). IP
+          addresses older than 24 hours are erased the next time anyone runs a new analysis.
         </p>
         <p className={P}>
           <strong>Coach-note reports:</strong> If you report an AI-generated coach note in the app, we store the game hash, move number (ply), your selected
@@ -44,8 +45,8 @@ export default function PrivacyPolicy() {
       <section className={SECTION}>
         <h2 className={H2}>Third-party services</h2>
         <p className={P}>
-          <strong>Cloudflare:</strong> Hosts the web app, API (Workers), cache (KV), database (D1), and Workers AI (Meta Llama 3.3 70B), which receives move
-          summaries and sanitized player names to generate short coach comments.
+          <strong>Cloudflare:</strong> Hosts the web app, API (Workers), cache (KV), database (D1), and Workers AI (Z.ai&rsquo;s GLM-5.3 model), which receives move
+          summaries, sanitized player names and ratings to generate short coach comments.
         </p>
         <p className={P}>
           <strong>Chess.com &amp; Lichess:</strong> When you look up a username or paste a game link, our server fetches publicly available game data from
@@ -61,8 +62,8 @@ export default function PrivacyPolicy() {
           hash changes every day, so your visits can&rsquo;t be linked across days.
         </p>
         <p className={P}>
-          <strong>Firebase Cloud Messaging (Google):</strong> Used on Android only to deliver broadcast announcements to devices that grant notification
-          permission. It uses an anonymous FCM registration token, with no user accounts and no advertising.
+          <strong>Firebase Cloud Messaging (Google):</strong> Used on Android only to deliver broadcast announcements, and only if you allow
+          notifications. It uses an anonymous FCM registration token, created once you allow them, with no user accounts and no advertising.
         </p>
         <p className={P}>
           <strong>Shorebird:</strong> Used on Android to check for and download small over-the-air code bugfixes without requiring a full app store reinstall.

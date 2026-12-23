@@ -1,9 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hindsight/api.dart' as api;
 import 'package:hindsight/models.dart';
 import 'package:hindsight/prefs.dart';
 import 'package:hindsight/theme.dart';
 import 'package:hindsight/update_check.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -170,5 +176,36 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     expect(find.text('Update required'), findsOneWidget);
+
+    tester.state<NavigatorState>(find.byType(Navigator)).pop(); // reset the open-dialog guard for later tests
+    await tester.pumpAndSettle();
   });
+
+  for (final (installer, prompts) in [('com.android.vending', false), ('com.android.chrome', true), (null, true)]) {
+    testWidgets('checkForUpdate prompts=$prompts when installed by $installer', (tester) async {
+      PackageInfo.setMockInitialValues(
+        appName: 'Hindsight', packageName: 'dev.almadih.hindsight', version: '1.0.0', buildNumber: '1',
+        buildSignature: '', installerStore: installer,
+      );
+      final old = api.client;
+      addTearDown(() => api.client = old);
+      var fetched = false;
+      api.client = MockClient((_) async {
+        fetched = true;
+        return http.Response(
+          jsonEncode({'latest_version': '2.0.0', 'min_version': '1.5.0', 'title': null, 'message': null, 'store_url': 'https://example.com/a.apk'}),
+          200,
+        );
+      });
+      await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const Scaffold()));
+      checkForUpdate(tester.element(find.byType(Scaffold)), force: true);
+      await tester.pumpAndSettle();
+      expect(fetched, isTrue); // Play installs still count as active users
+      expect(find.text('Update now'), prompts ? findsOneWidget : findsNothing);
+      if (prompts) {
+        tester.state<NavigatorState>(find.byType(Navigator)).pop(); // reset the open-dialog guard for the next case
+        await tester.pumpAndSettle();
+      }
+    });
+  }
 }
