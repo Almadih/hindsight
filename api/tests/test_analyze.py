@@ -76,9 +76,11 @@ def test_bad_pgn():
         parse_game("1. e4 Ke7 2. Qh5 Kxh5")
 
 
-def test_hash_ignores_headers_but_not_moves(monkeypatch):
+def test_hash_covers_players_and_moves_only(monkeypatch):
     base = parse_game(OPERA).hash
-    assert parse_game(OPERA.replace("Paul Morphy", "Someone Else")).hash == base
+    assert parse_game(OPERA.replace("Paul Morphy", "Someone Else")).hash != base
+    assert parse_game(OPERA.replace("Paul Morphy", "paul morphy")).hash == base
+    assert parse_game('[Link "https://www.chess.com/game/live/1"]\n[Date "2026.12.24"]\n' + OPERA).hash == base
     assert parse_game(OPERA.replace("17.Rd8#", "17.Rd7")).hash != base
     monkeypatch.setattr("review.analyze.ANALYSIS_VERSION", "test")
     assert parse_game(OPERA).hash != base

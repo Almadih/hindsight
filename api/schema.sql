@@ -1,6 +1,6 @@
 -- Apply locally:  npx wrangler d1 execute DB --local --file schema.sql
 CREATE TABLE IF NOT EXISTS analyzed_games (
-    game_hash TEXT PRIMARY KEY,          -- SHA-256 of analysis version + start position + UCI moves
+    game_hash TEXT PRIMARY KEY,          -- SHA-256 of analysis version + players + start position + UCI moves
     platform TEXT,                       -- 'chesscom' | 'lichess' | 'custom'
     white_username TEXT,
     black_username TEXT,

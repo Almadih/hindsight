@@ -97,6 +97,15 @@ def test_analyze_lifecycle_cache_rate_limit_and_fresh():
     assert limited.value.status_code == 429
 
 
+def test_same_moves_by_other_players_is_not_a_cache_hit():
+    env = _env()
+    evals = [PositionEval(**e) for e in synthetic_evals(OPERA)]
+    asyncio.run(entry.analyze_game(AnalyzeRequest(pgn=OPERA, evals=evals), _req(), env=env))
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(entry.analyze_game(AnalyzeRequest(pgn=OPERA.replace("Paul Morphy", "Someone Else")), _req(), env=env))
+    assert exc.value.status_code == 404
+
+
 def test_player_renamed_account_and_cache_invalidation(monkeypatch):
     env = _env()
     h = parse_game(OPERA).hash

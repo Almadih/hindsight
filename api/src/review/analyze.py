@@ -151,9 +151,11 @@ def parse_game(pgn: str) -> ParsedGame:
         raise AnalysisError("PGN has no moves")
     if len(moves) > MAX_PLIES:
         raise AnalysisError(f"game too long (max {MAX_PLIES} plies)")
-    # Same moves from the same start = same game, whatever the headers say.
+    # Players are part of the key: strangers do play identical short games. Link, date and times are not:
+    # they differ between the username and game-link sources, which would split one game into two reviews.
     start = " ".join(board.fen().split()[:3])
-    key = f"{ANALYSIS_VERSION}|{start}|{' '.join(m.uci() for m in moves)}"
+    players = "|".join(game.headers.get(side, "?").strip().lower() for side in ("White", "Black"))
+    key = f"{ANALYSIS_VERSION}|{players}|{start}|{' '.join(m.uci() for m in moves)}"
     return ParsedGame(game, moves, hashlib.sha256(key.encode()).hexdigest())
 
 

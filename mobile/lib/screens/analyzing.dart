@@ -57,7 +57,7 @@ class _AnalyzingScreenState extends State<AnalyzingScreen> {
       final fens = game.fens;
       final cached = widget.fresh ? null : await cachedReview(game.pgn);
       if (!mounted) return;
-      // The stored review can carry other names than this PGN: the hash covers only the moves.
+      // Check the names the stored review will show, not only the ones in this PGN.
       if (cached != null) checkBlocked([cached.headers['White'], cached.headers['Black']]);
       if (cached != null) return _open(cached, fens[0], shared: true, linkable: true);
       setState(() {
