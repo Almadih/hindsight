@@ -39,7 +39,7 @@ export default function BrilliantMove() {
   const reply = byPly(20);
 
   return (
-    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-21" updated="December 2026">
+    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-25" updated="December 2026">
       <section className={SECTION}>
         <h2 className={H2}>Does a brilliant move have to be a sacrifice?</h2>
         <p className={P}>
@@ -181,9 +181,16 @@ export default function BrilliantMove() {
       <section className={SECTION}>
         <h2 className={H2}>How hard is it to get a brilliant move in chess?</h2>
         <p className={P}>
-          Very hard — most rated games finish with zero brilliant moves. Two rare conditions have to overlap on the same ply: the move has to be the engine&rsquo;s
-          top (or near-top) choice, and it has to sacrifice a piece in a position that is not already decided. Most best moves are quiet or win material, and most
-          sacrifices are unsound.
+          Very hard: only about 1 game in 18 has one. We counted 231 Chess.com and Lichess games of at least 10 moves, reviewed on Hindsight from December 17 to
+          25, 2026, and 13 of them (5.6%) had a brilliant move by either player. For a single player, that is about a 3% chance per game, or 1 game in 33.
+        </p>
+        <p className={P}>
+          Treat this as a rough rate. The sample is small, it only includes games people chose to review, and it uses the rules above, so Chess.com may count some
+          moves differently. The real share is likely between 3% and 9% of games.
+        </p>
+        <p className={P}>
+          Brilliant moves are rare because two conditions have to overlap on the same move: it has to be the engine&rsquo;s top (or near-top) choice, and it has to
+          sacrifice a piece in a position that is not already decided. Most best moves are quiet or win material, and most sacrifices are unsound.
         </p>
         <p className={P}>
           Great moves (<code>!</code>) are noticeably more common than brilliant moves because they do not require a sacrifice. Any sharp tactical position where
