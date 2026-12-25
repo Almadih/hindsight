@@ -363,27 +363,67 @@ class _ReviewSummaryScreenState extends State<ReviewSummaryScreen> {
     ),
   );
 
-  Widget _statRow(Widget left, Widget w, Widget mid, Widget b, {double pad = 3.5}) => Padding(
-    padding: EdgeInsets.symmetric(vertical: pad),
-    child: Row(
+  Widget _statRow(
+    Widget left,
+    Widget w,
+    Widget mid,
+    Widget b, {
+    double pad = 3.5,
+    bool stretch = false,
+  }) {
+    final row = Row(
+      crossAxisAlignment: stretch ? CrossAxisAlignment.stretch : CrossAxisAlignment.center,
       children: [
-        Expanded(child: left),
-        SizedBox(width: _valCol, child: Center(child: w)),
+        Expanded(child: stretch ? Align(alignment: Alignment.centerLeft, child: left) : left),
+        SizedBox(width: _valCol, child: stretch ? w : Center(child: w)),
         SizedBox(width: _iconCol, child: Center(child: mid)),
-        SizedBox(width: _valCol, child: Center(child: b)),
+        SizedBox(width: _valCol, child: stretch ? b : Center(child: b)),
       ],
-    ),
-  );
+    );
+    final body = stretch ? IntrinsicHeight(child: row) : row;
+    return pad == 0 ? body : Padding(padding: EdgeInsets.symmetric(vertical: pad), child: body);
+  }
 
-  Widget _count(int n, Badge b) => Text(
-    '$n',
-    style: TextStyle(
-      fontSize: n > 0 ? 16.5 : 15,
-      fontWeight: n > 0 ? FontWeight.w800 : FontWeight.w600,
-      fontFeatures: _tabular,
-      color: n > 0 ? badgeMeta[b]!.color : kMuted,
-    ),
-  );
+  int? _firstPly(Side s, Badge b) {
+    for (final m in widget.report.moves) {
+      if (m.color == s && m.badge == b) return m.ply;
+    }
+    return null;
+  }
+
+  Widget _count(BuildContext context, Side s, int n, Badge b) {
+    final meta = badgeMeta[b]!;
+    final cell = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3.5),
+      child: Center(
+        child: Text(
+          '$n',
+          style: TextStyle(
+            fontSize: n > 0 ? 16.5 : 15,
+            fontWeight: n > 0 ? FontWeight.w800 : FontWeight.w600,
+            fontFeatures: _tabular,
+            color: n > 0 ? meta.color : kMuted,
+          ),
+        ),
+      ),
+    );
+    final ply = n > 0 ? _firstPly(s, b) : null;
+    if (ply == null) return cell;
+    final side = s == Side.white ? 'White' : 'Black';
+    return Semantics(
+      button: true,
+      label: '$side, $n ${meta.label}, open the first one',
+      excludeSemantics: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: () => _open(context, ply),
+          child: cell,
+        ),
+      ),
+    );
+  }
 
   Widget _breakdownCard() {
     Widget phaseRow(String label, Phase p) {
@@ -427,9 +467,11 @@ class _ReviewSummaryScreenState extends State<ReviewSummaryScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
                 ),
-                _count(w, b),
+                _count(context, Side.white, w, b),
                 BadgeIcon(b, size: 20),
-                _count(k, b),
+                _count(context, Side.black, k, b),
+                pad: 0,
+                stretch: true,
               );
               return w == 0 && k == 0 ? Opacity(opacity: 0.48, child: row) : row;
             }(),

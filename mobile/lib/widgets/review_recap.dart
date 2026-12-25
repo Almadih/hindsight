@@ -86,7 +86,7 @@ class ReviewRecap extends StatelessWidget {
                 ),
                 onPressed: onStep,
                 child: const Text(
-                  'Keep stepping through the game',
+                  'Back to game',
                   textAlign: TextAlign.center,
                 ),
               ),

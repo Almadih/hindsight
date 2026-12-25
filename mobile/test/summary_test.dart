@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hindsight/models.dart';
 import 'package:hindsight/prefs.dart';
 import 'package:hindsight/review_logic.dart';
+import 'package:hindsight/screens/review_moves.dart';
 import 'package:hindsight/screens/review_summary.dart';
 import 'package:hindsight/theme.dart';
 import 'package:hindsight/widgets/accuracy_ring.dart';
@@ -126,5 +127,67 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('Accuracy')), findsOneWidget);
     expect(tester.getSemantics(find.byType(AccuracyRing)).value, '96.4 percent');
     h.dispose();
+  });
+
+  testWidgets('tapping breakdown count opens first move for that side; zero does nothing', (tester) async {
+    sfxEnabled = false;
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final h = tester.ensureSemantics();
+    try {
+      final report = Report.fromJson(jsonDecode(File('test/fixtures/report.json').readAsStringSync()));
+
+      await tester.pumpWidget(MaterialApp(
+        theme: appTheme(),
+        home: ReviewSummaryScreen(report: report, startFen: report.headers['FEN']!),
+      ));
+      await tester.pumpAndSettle();
+
+      // White has 0 blunders: tapping the zero cell does nothing and has no button semantics.
+      final blunderRow = find.ancestor(of: find.text('Blunder'), matching: find.byType(Row)).first;
+      final zeroCell = find.descendant(of: blunderRow, matching: find.text('0'));
+      expect(zeroCell, findsOneWidget);
+      await tester.tap(zeroCell);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReviewMovesScreen), findsNothing);
+      expect(find.byType(ReviewSummaryScreen), findsOneWidget);
+
+      // Black has 1 blunder at ply 46 (Re1+); button semantics must match.
+      final blackBlunder = find.bySemanticsLabel('Black, 1 Blunder, open the first one');
+      expect(blackBlunder, findsOneWidget);
+      await tester.tap(blackBlunder);
+      await tester.pumpAndSettle();
+      final opened = tester.widget<ReviewMovesScreen>(find.byType(ReviewMovesScreen));
+      expect(opened.initialPly, 46);
+      expect(find.byType(ChessBoard), findsOneWidget);
+    } finally {
+      h.dispose();
+    }
+  });
+
+  testWidgets('tapping White mistake count opens first White mistake', (tester) async {
+    sfxEnabled = false;
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final h = tester.ensureSemantics();
+    try {
+      final report = Report.fromJson(jsonDecode(File('test/fixtures/report.json').readAsStringSync()));
+
+      await tester.pumpWidget(MaterialApp(
+        theme: appTheme(),
+        home: ReviewSummaryScreen(report: report, startFen: report.headers['FEN']!),
+      ));
+      await tester.pumpAndSettle();
+
+      final whiteMistake = find.bySemanticsLabel('White, 8 Mistake, open the first one');
+      expect(whiteMistake, findsOneWidget);
+      await tester.tap(whiteMistake);
+      await tester.pumpAndSettle();
+      expect(tester.widget<ReviewMovesScreen>(find.byType(ReviewMovesScreen)).initialPly, 5);
+    } finally {
+      h.dispose();
+    }
   });
 }
