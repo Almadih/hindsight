@@ -12,6 +12,9 @@ import '../widgets/green_button.dart';
 import 'position_play.dart';
 
 const _emptyBoard = '8/8/8/8/8/8/8/8 w - - 0 1';
+const _trayRoles = [Role.king, Role.queen, Role.rook, Role.bishop, Role.knight, Role.pawn];
+const _maxWidth = 480.0; // content width cap on tablets, without the side padding
+const _trayColor = Color(0xFF716D68); // warm graphite light enough to outline the black pieces
 
 String _sideName(Side s) => s == Side.white ? 'White' : 'Black';
 
@@ -27,6 +30,7 @@ class _PositionSetupScreenState extends State<PositionSetupScreen> {
   Setup _setup = Setup.standard; // what the board shows; may be illegal
   late final _text = TextEditingController(text: _setup.fen);
   final _focus = FocusNode();
+  final _fieldKey = GlobalKey(); // keeps focus when the layout changes between portrait and landscape
   Piece? _pick = Piece.whitePawn; // null is the eraser
   bool _flipped = false;
 
@@ -100,52 +104,222 @@ class _PositionSetupScreenState extends State<PositionSetupScreen> {
     );
   }
 
-  Widget _tool(Piece? piece) {
-    final selected = _pick == piece;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: piece == null ? 'Eraser' : '${_sideName(piece.color)} ${piece.role.name}',
-      child: InkWell(
-        onTap: () => setState(() => _pick = piece),
-        child: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: selected ? kSelect : kBoardDark,
-            border: Border.all(color: kBg, width: 2),
+  /// The one selected look: a fill and a green outline.
+  BoxDecoration _picked(bool on, [Color fill = kMoveCurrent]) => BoxDecoration(
+        color: on ? fill : null,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: on ? kGreen : Colors.transparent, width: 2),
+      );
+
+  Widget _tray(Side side) => Material(
+        color: _trayColor,
+        borderRadius: BorderRadius.circular(10),
+        child: Row(children: [
+          for (final role in _trayRoles) Expanded(child: _piece(Piece(color: side, role: role))),
+        ]),
+      );
+
+  Widget _piece(Piece piece) => Semantics(
+        button: true,
+        selected: _pick == piece,
+        label: '${_sideName(piece.color)} ${piece.role.name}',
+        child: InkWell(
+          onTap: () => setState(() => _pick = piece),
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            height: 48,
+            padding: const EdgeInsets.all(3),
+            decoration: _picked(_pick == piece, kMuted), // lighter than the tray, for black pieces
+            child: SvgPicture.asset('assets/pieces/${piece.color.name[0]}${piece.role.letter.toUpperCase()}.svg'),
           ),
-          child: piece == null
-              ? Icon(Icons.backspace_outlined, color: selected ? kInk : Colors.white)
-              : SvgPicture.asset('assets/pieces/${piece.color.name[0]}${piece.role.letter.toUpperCase()}.svg'),
+        ),
+      );
+
+  Widget _tool(String label, IconData icon, VoidCallback onTap, {String? semanticsLabel, bool? selected}) {
+    final color = selected == true ? Colors.white : kMuted;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            decoration: _picked(selected == true),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 24, color: color),
+              Text(label, semanticsLabel: semanticsLabel, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: color)),
+            ]),
+          ),
         ),
       ),
     );
   }
 
-  Widget _button(String label, VoidCallback onPressed) => OutlinedButton(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-        child: Text(label),
+  Widget _swatch(Side side) => Container(
+        width: 14,
+        height: 14,
+        decoration: BoxDecoration(
+          color: side == Side.white ? Colors.white : Colors.black,
+          borderRadius: BorderRadius.circular(3),
+          border: Border.all(color: kMuted, width: 1.5),
+        ),
       );
 
-  Widget _castle(String label, Square rook) {
+  Widget _castle(Side side, String label, Square rook) {
     final selected = _setup.castlingRights.has(rook);
     return FilterChip(
-      label: Text(label),
+      label: Text(label, semanticsLabel: '${_sideName(side)} $label'),
       selected: selected,
-      selectedColor: kGreen,
-      checkmarkColor: kInk,
-      labelStyle: TextStyle(color: selected ? kInk : null),
-      onSelected: homeCastling(_setup.board).has(rook) ? (_) => _toggleCastling(rook) : null,
+      selectedColor: kCard,
+      backgroundColor: kBg,
+      checkmarkColor: kGreen,
+      side: BorderSide(color: selected ? kCard : kTrack),
+      labelStyle: TextStyle(color: selected ? Colors.white : kMuted),
+      onSelected: (_) => _toggleCastling(rook),
     );
   }
 
+  /// Only the rights the pieces allow; null when there are none.
+  Widget? _castling() {
+    final possible = homeCastling(_setup.board);
+    if (possible.isEmpty) return null;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Padding(
+        padding: EdgeInsets.only(top: 14, right: 12),
+        child: Text('Castling', style: TextStyle(fontSize: 13, color: kMuted)),
+      ),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final (side, short, long) in const [(Side.white, Square.h1, Square.a1), (Side.black, Square.h8, Square.a8)])
+            if (possible.has(short) || possible.has(long))
+              Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+                _swatch(side),
+                if (possible.has(short)) _castle(side, 'O-O', short),
+                if (possible.has(long)) _castle(side, 'O-O-O', long),
+              ]),
+        ]),
+      ),
+    ]);
+  }
+
+  /// Everything under the trays and board.
+  List<Widget> _controls() {
+    final castling = _castling();
+    return [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _tool('Erase', Icons.highlight_remove, () => setState(() => _pick = null), semanticsLabel: 'Eraser', selected: _pick == null),
+        _tool('Start', Icons.restart_alt, () => _show(Setup.standard), semanticsLabel: 'Start position'),
+        _tool('Clear', Icons.delete_outline, () => _show(Setup.parseFen(_emptyBoard)), semanticsLabel: 'Clear board'),
+        _tool('Paste FEN', Icons.content_paste, _paste),
+      ]),
+      const SizedBox(height: 12),
+      SegmentedButton<Side>(
+        showSelectedIcon: false,
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(Size.fromHeight(48)),
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)),
+          side: const WidgetStatePropertyAll(BorderSide(color: kTrack)),
+          shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+          backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? kGreen : kCard),
+          foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? kInk : Colors.white),
+          textStyle: const WidgetStatePropertyAll(TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+        ),
+        segments: [
+          for (final side in Side.values) ButtonSegment(value: side, icon: _swatch(side), label: Text('${_sideName(side)} to move')),
+        ],
+        selected: {_setup.turn},
+        onSelectionChanged: (s) => _edit(turn: s.first),
+      ),
+      if (castling != null) ...[const SizedBox(height: 12), castling],
+      const SizedBox(height: 12),
+      TextField(
+        key: _fieldKey,
+        controller: _text,
+        focusNode: _focus,
+        autocorrect: false,
+        enableSuggestions: false,
+        textInputAction: TextInputAction.done,
+        style: const TextStyle(fontSize: 14),
+        decoration: const InputDecoration(
+          hintText: 'Paste a FEN',
+          hintStyle: TextStyle(color: kMuted),
+          filled: true,
+          fillColor: kCard,
+          border: OutlineInputBorder(borderSide: BorderSide.none),
+        ),
+        onChanged: _onFenChanged,
+      ),
+    ];
+  }
+
+  Widget _footer() {
+    final position = positionFen(_text.text);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (position.error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Semantics(
+              liveRegion: true,
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const Icon(Icons.error_outline, size: 18, color: kDanger),
+                const SizedBox(width: 6),
+                Flexible(child: Text(position.error!, style: const TextStyle(color: kDanger))),
+              ]),
+            ),
+          ),
+        GreenButton(
+          'Analyze',
+          onPressed: position.fen == null
+              ? null
+              : () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PositionPlayScreen(fen: position.fen!))),
+        ),
+      ],
+    );
+  }
+
+  /// A scrolling column with Analyze pinned under it, or at its end when [pinned] is false.
+  Widget _panel(List<Widget> children, {bool pinned = true}) {
+    Widget capped(EdgeInsets padding, List<Widget> children) => Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: _maxWidth + padding.horizontal),
+            child: Padding(
+              padding: padding,
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+            ),
+          ),
+        );
+    return Column(children: [
+      Expanded(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: SingleChildScrollView(
+            child: capped(const EdgeInsets.fromLTRB(16, 8, 16, 8), [
+              ...children,
+              if (!pinned) ...[const SizedBox(height: 12), _footer()],
+            ]),
+          ),
+        ),
+      ),
+      if (pinned) capped(const EdgeInsets.fromLTRB(16, 8, 16, 16), [_footer()]),
+    ]);
+  }
+
+  Widget _board(double size) => ChessBoard(fen: _setup.fen, size: size, flipped: _flipped, onTap: _tap);
+
   @override
   Widget build(BuildContext context) {
-    final position = positionFen(_text.text);
-    // Leaves room to scroll past the board in landscape.
-    final boardMax = min(480.0, max(240.0, MediaQuery.sizeOf(context).height * 0.7));
+    // The screen's shape, not the body's: the keyboard must not switch layouts.
+    final media = MediaQuery.of(context);
+    final wide = media.size.width > media.size.height;
+    final top = _tray(_flipped ? Side.white : Side.black), bottom = _tray(_flipped ? Side.black : Side.white);
+    const gap = SizedBox(height: 6);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Analyze position'),
@@ -158,109 +332,28 @@ class _PositionSetupScreenState extends State<PositionSetupScreen> {
         ],
       ),
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  TextField(
-                    controller: _text,
-                    focusNode: _focus,
-                    minLines: 1,
-                    maxLines: 3,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    keyboardType: TextInputType.text,
-                    textInputAction: TextInputAction.done,
-                    decoration: InputDecoration(
-                      labelText: 'FEN',
-                      hintText: 'Paste a FEN',
-                      border: const OutlineInputBorder(),
-                      suffixIcon: IconButton(
-                        tooltip: 'Paste FEN',
-                        constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-                        onPressed: _paste,
-                        icon: const Icon(Icons.content_paste),
-                      ),
-                    ),
-                    onChanged: _onFenChanged,
-                  ),
-                  const SizedBox(height: 12),
-                  Center(
-                    child: LayoutBuilder(
-                      builder: (_, c) => ChessBoard(fen: _setup.fen, size: min(c.maxWidth, boardMax), flipped: _flipped, onTap: _tap),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Center(
-                    // Six per row: white pieces, black pieces, eraser.
-                    child: SizedBox(
-                      width: 288,
-                      child: Wrap(children: [
-                        for (final side in Side.values)
-                          for (final role in Role.values) _tool(Piece(color: side, role: role)),
-                        _tool(null),
-                      ]),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                    _button('Start position', () => _show(Setup.standard)),
-                    _button('Clear', () => _show(Setup.parseFen(_emptyBoard))),
-                  ]),
-                  const SizedBox(height: 12),
-                  SegmentedButton<Side>(
-                    showSelectedIcon: false,
-                    style: ButtonStyle(
-                      minimumSize: const WidgetStatePropertyAll(Size.fromHeight(48)),
-                      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)),
-                      backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? kGreen : kCard),
-                      foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? kInk : Colors.white),
-                      textStyle: const WidgetStatePropertyAll(TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                    ),
-                    segments: const [
-                      ButtonSegment(value: Side.white, label: Text('White to move')),
-                      ButtonSegment(value: Side.black, label: Text('Black to move')),
-                    ],
-                    selected: {_setup.turn},
-                    onSelectionChanged: (s) => _edit(turn: s.first),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                    _castle('White O-O', Square.h1),
-                    _castle('White O-O-O', Square.a1),
-                    _castle('Black O-O', Square.h8),
-                    _castle('Black O-O-O', Square.a8),
-                  ]),
-                ]),
+        child: LayoutBuilder(
+          builder: (_, c) {
+            if (!wide) {
+              final size = min(_maxWidth, c.maxWidth - 32);
+              return _panel([top, gap, Center(child: _board(size)), gap, bottom, const SizedBox(height: 12), ..._controls()]);
+            }
+            // Fills the height the screen has without the keyboard, leaving the column at least 240.
+            final size = max(0.0, min(media.size.height - media.viewPadding.vertical - kToolbarHeight - 16, c.maxWidth - 240 - 48));
+            return Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 0, 0),
+                child: SizedBox(width: size, height: max(0, c.maxHeight - 8), child: SingleChildScrollView(child: _board(size))),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (position.error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(position.error!, textAlign: TextAlign.center, style: const TextStyle(color: kDanger)),
-                      ),
-                    ),
-                  GreenButton(
-                    'Analyze',
-                    onPressed: position.fen == null
-                        ? null
-                        : () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => PositionPlayScreen(fen: position.fen!))),
-                  ),
-                ],
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _maxWidth + 32),
+                  // With the keyboard up there is no room to pin Analyze.
+                  child: _panel([top, gap, bottom, const SizedBox(height: 12), ..._controls()], pinned: media.viewInsets.bottom == 0),
+                ),
               ),
-            ),
-          ],
+            ]);
+          },
         ),
       ),
     );
