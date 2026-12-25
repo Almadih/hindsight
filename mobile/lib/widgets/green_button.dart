@@ -10,23 +10,28 @@ class GreenButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final on = onPressed != null;
-    return Opacity(
-      opacity: on ? 1 : 0.45,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: const [BoxShadow(color: kGreenShadow, offset: Offset(0, 4))],
-        ),
-        child: Material(
-          color: kGreen,
-          borderRadius: BorderRadius.circular(14),
-          child: InkWell(
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: on,
+      child: Opacity(
+        opacity: on ? 1 : 0.45,
+        child: Container(
+          decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            onTap: onPressed,
-            child: Container(
-              height: 56,
-              alignment: Alignment.center,
-              child: Text(label, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white)),
+            boxShadow: const [BoxShadow(color: kGreenShadow, offset: Offset(0, 4))],
+          ),
+          child: Material(
+            color: kGreen,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: onPressed,
+              child: Container(
+                height: 56,
+                alignment: Alignment.center,
+                child: Text(label, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white)),
+              ),
             ),
           ),
         ),

@@ -61,10 +61,14 @@ class _PositionSetupScreenState extends State<PositionSetupScreen> {
     String? text;
     try {
       text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
-    } catch (_) {
+    } catch (_) {} // unreadable counts as empty
+    if (!mounted) return;
+    if (text == null || text.trim().isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Nothing to paste. Copy a FEN first.')));
       return;
     }
-    if (!mounted || text == null || text.isEmpty) return;
     _text.text = text;
     _onFenChanged(text);
   }
@@ -104,11 +108,11 @@ class _PositionSetupScreenState extends State<PositionSetupScreen> {
     );
   }
 
-  /// The one selected look: a fill and a green outline.
-  BoxDecoration _picked(bool on, [Color fill = kMoveCurrent]) => BoxDecoration(
-        color: on ? fill : null,
+  /// The one selected look: a light fill (3:1 or more on the tray and the page) and a dark outline.
+  BoxDecoration _picked(bool on) => BoxDecoration(
+        color: on ? kLight : null,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: on ? kGreen : Colors.transparent, width: 2),
+        border: Border.all(color: on ? kInk : Colors.transparent, width: 2),
       );
 
   Widget _tray(Side side) => Material(
@@ -129,14 +133,14 @@ class _PositionSetupScreenState extends State<PositionSetupScreen> {
           child: Container(
             height: 48,
             padding: const EdgeInsets.all(3),
-            decoration: _picked(_pick == piece, kMuted), // lighter than the tray, for black pieces
+            decoration: _picked(_pick == piece),
             child: SvgPicture.asset('assets/pieces/${piece.color.name[0]}${piece.role.letter.toUpperCase()}.svg'),
           ),
         ),
       );
 
   Widget _tool(String label, IconData icon, VoidCallback onTap, {String? semanticsLabel, bool? selected}) {
-    final color = selected == true ? Colors.white : kMuted;
+    final color = selected == true ? kInk : kMuted;
     return Expanded(
       child: Semantics(
         button: true,
@@ -235,22 +239,25 @@ class _PositionSetupScreenState extends State<PositionSetupScreen> {
       ),
       if (castling != null) ...[const SizedBox(height: 12), castling],
       const SizedBox(height: 12),
-      TextField(
-        key: _fieldKey,
-        controller: _text,
-        focusNode: _focus,
-        autocorrect: false,
-        enableSuggestions: false,
-        textInputAction: TextInputAction.done,
-        style: const TextStyle(fontSize: 14),
-        decoration: const InputDecoration(
-          hintText: 'Paste a FEN',
-          hintStyle: TextStyle(color: kMuted),
-          filled: true,
-          fillColor: kCard,
-          border: OutlineInputBorder(borderSide: BorderSide.none),
+      Semantics(
+        label: 'FEN',
+        child: TextField(
+          key: _fieldKey,
+          controller: _text,
+          focusNode: _focus,
+          autocorrect: false,
+          enableSuggestions: false,
+          textInputAction: TextInputAction.done,
+          style: const TextStyle(fontSize: 14),
+          decoration: const InputDecoration(
+            hintText: 'Paste a FEN',
+            hintStyle: TextStyle(color: kMuted),
+            filled: true,
+            fillColor: kCard,
+            border: OutlineInputBorder(borderSide: BorderSide.none),
+          ),
+          onChanged: _onFenChanged,
         ),
-        onChanged: _onFenChanged,
       ),
     ];
   }
@@ -336,7 +343,11 @@ class _PositionSetupScreenState extends State<PositionSetupScreen> {
           builder: (_, c) {
             if (!wide) {
               final size = min(_maxWidth, c.maxWidth - 32);
-              return _panel([top, gap, Center(child: _board(size)), gap, bottom, const SizedBox(height: 12), ..._controls()]);
+              // With the keyboard up and large text there may be no room to pin Analyze.
+              return _panel(
+                [top, gap, Center(child: _board(size)), gap, bottom, const SizedBox(height: 12), ..._controls()],
+                pinned: c.maxHeight >= 160 * MediaQuery.textScalerOf(context).scale(1),
+              );
             }
             // Fills the height the screen has without the keyboard, leaving the column at least 240.
             final size = max(0.0, min(media.size.height - media.viewPadding.vertical - kToolbarHeight - 16, c.maxWidth - 240 - 48));

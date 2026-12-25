@@ -182,7 +182,8 @@ class _PositionPlayScreenState extends State<PositionPlayScreen> {
     final side = pos.turn == dc.Side.white ? 'White' : 'Black';
     final result = _resultText(pos);
     if (_idx == 0) {
-      return CoachBubble(fill: true, text: result ?? '$side to move. Drag or tap a piece.');
+      final hint = _failed.contains(_fen) ? 'Engine unavailable' : 'Drag or tap a piece';
+      return CoachBubble(fill: true, text: result ?? '$side to move. $hint.');
     }
     final prev = _fens[_idx - 1], before = _evals[prev], after = _evals[_fen], san = _sans[_idx - 1];
     if (before == null || after == null) {
@@ -216,12 +217,12 @@ class _PositionPlayScreenState extends State<PositionPlayScreen> {
     if (over) {
       child = const SizedBox.shrink();
       semLabel = null;
-    } else if (!_showBest) {
-      child = const Text('Best line hidden', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: kMuted));
-      semLabel = 'Best line hidden';
     } else if (_failed.contains(_fen)) {
       child = const Text('Engine unavailable', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: kMuted));
       semLabel = 'Engine unavailable';
+    } else if (!_showBest) {
+      child = const Text('Best line hidden', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: kMuted));
+      semLabel = 'Best line hidden';
     } else {
       final ev = _evals[_fen];
       if (ev == null || ev.lines.isEmpty) {
@@ -234,16 +235,19 @@ class _PositionPlayScreenState extends State<PositionPlayScreen> {
         semLabel = moves.isEmpty ? 'Best line: $evalText' : 'Best line: $evalText $moves';
         child = Row(
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.circular(6)),
-              child: Text(
-                evalText,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: kEvalWhite,
-                  fontFeatures: [FontFeature.tabularFigures()],
+            FittedBox(
+              fit: BoxFit.scaleDown, // large text must not clip in the 44 px bar
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.circular(6)),
+                child: Text(
+                  evalText,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: kEvalWhite,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ),
@@ -284,7 +288,7 @@ class _PositionPlayScreenState extends State<PositionPlayScreen> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 72, minHeight: 48),
+        constraints: const BoxConstraints(minWidth: 72, minHeight: 48, maxHeight: 56), // the button's height
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           child: FittedBox(

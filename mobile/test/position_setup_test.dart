@@ -159,13 +159,15 @@ void main() {
     expect(t.widget<PositionPlayScreen>(find.byType(PositionPlayScreen)).fen, '4k3/8/8/8/8/8/8/4K3 w - - 0 1');
   });
 
-  testWidgets('Paste replaces the text and updates the board; empty clipboard changes nothing', (t) async {
+  testWidgets('Paste replaces the text and updates the board; nothing to paste says so', (t) async {
     const pasted = '4k3/8/8/8/8/8/8/4K2R w K - 0 1';
     String? clip = pasted;
+    var fail = false;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
       (call) async {
         if (call.method == 'Clipboard.getData') {
+          if (fail) throw PlatformException(code: 'no');
           return clip == null ? null : {'text': clip};
         }
         return null;
@@ -183,17 +185,15 @@ void main() {
     expect(field(t), pasted);
     expect(board(t), pasted);
 
-    clip = '';
-    await t.tap(find.text('Paste FEN'));
-    await t.pump();
-    expect(field(t), pasted);
-    expect(board(t), pasted);
-
-    clip = null;
-    await t.tap(find.text('Paste FEN'));
-    await t.pump();
-    expect(field(t), pasted);
-    expect(board(t), pasted);
+    for (final (value, throws) in const [('', false), (null, false), (' ', false), (pasted, true)]) {
+      clip = value;
+      fail = throws;
+      await t.tap(find.text('Paste FEN'));
+      await t.pumpAndSettle();
+      expect(find.text('Nothing to paste. Copy a FEN first.'), findsOneWidget, reason: '$value $throws');
+      expect(field(t), pasted);
+      expect(board(t), pasted);
+    }
   });
 
   testWidgets('tapping the FEN field selects everything on focus', (t) async {
@@ -280,6 +280,68 @@ void main() {
       expect(field.bottom, lessThanOrEqualTo(portrait ? t.getRect(find.byType(GreenButton)).top : size.height - 200),
           reason: '$size');
       t.view.resetViewInsets();
+    }
+  });
+
+  testWidgets('FEN field and Analyze are labelled for screen readers', (t) async {
+    final h = t.ensureSemantics();
+    await open(t);
+    final fen = t.getSemantics(find.byType(TextField));
+    expect(fen.label, 'FEN');
+    expect(fen.flagsCollection.isTextField, true);
+    expect(fen.value, start);
+    for (final on in [true, false]) {
+      if (!on) await enter(t, 'junk');
+      expect(
+        t.getSemantics(find.byType(GreenButton)),
+        isSemantics(label: 'Analyze', isButton: true, hasEnabledState: true, isEnabled: on),
+      );
+    }
+    h.dispose();
+  });
+
+  testWidgets('the picked piece and Erase stand out from their background', (t) async {
+    final h = t.ensureSemantics();
+    await open(t);
+    double contrast(Color a, Color b) {
+      final x = a.computeLuminance() + .05, y = b.computeLuminance() + .05;
+      return x > y ? x / y : y / x;
+    }
+
+    Color? fill(Finder f) =>
+        (t.widget<Container>(find.descendant(of: f, matching: find.byType(Container)).first).decoration! as BoxDecoration).color;
+    final tray = t.widget<Material>(find.ancestor(of: find.bySemanticsLabel('White pawn'), matching: find.byType(Material)).first).color!;
+    expect(contrast(fill(find.bySemanticsLabel('White pawn'))!, tray), greaterThanOrEqualTo(3));
+    await pick(t, 'Eraser');
+    final erase = find.ancestor(of: find.text('Erase'), matching: find.byType(InkWell));
+    expect(contrast(fill(erase)!, kBg), greaterThanOrEqualTo(3));
+    expect(t.widget<Text>(find.text('Erase')).style!.color, kInk);
+    h.dispose();
+  });
+
+  testWidgets('large text and keyboard on a small phone: the FEN field stays whole', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final bars in const [0.0, 24.0]) {
+      for (final keyboard in const [260.0, 300.0]) {
+        await t.pumpWidget(const SizedBox());
+        t.view.resetViewInsets();
+        t.view.padding = t.view.viewPadding = FakeViewPadding(top: bars, bottom: bars);
+        await open(t, size: const Size(320, 568));
+        await t.ensureVisible(find.byType(TextField));
+        await t.pumpAndSettle();
+        await t.tap(find.byType(TextField));
+        await t.pump();
+        t.view.viewInsets = FakeViewPadding(bottom: keyboard);
+        await t.pumpAndSettle();
+        await enter(t, '4k3/8/8/8/8/8/PPPPPPPP/QQ2K3');
+        await t.pumpAndSettle();
+        final reason = 'bars $bars keyboard $keyboard';
+        expect(t.takeException(), isNull, reason: reason);
+        final field = t.getRect(find.byType(TextField));
+        expect(field.top, greaterThanOrEqualTo(t.getRect(find.byType(AppBar)).bottom), reason: reason);
+        expect(field.bottom, lessThanOrEqualTo(568 - keyboard), reason: reason);
+      }
     }
   });
 

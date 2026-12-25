@@ -176,7 +176,7 @@ void main() {
       if (++calls == 1) throw StateError('boom');
       return PositionEval(fen, const []);
     });
-    expect(find.textContaining('Engine unavailable'), findsOneWidget);
+    expect(find.textContaining('Engine unavailable'), findsNWidgets(2)); // bubble + best-line row
     expect(playBestOn(tester), isFalse);
     await tapMove(tester, 'e2', 'e4');
     expect(find.text('e4: engine unavailable'), findsOneWidget);
@@ -322,7 +322,38 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await open(tester, standardFen, (_) => Future<PositionEval>.error(StateError('boom')));
     expect(find.textContaining('Thinking…'), findsNothing);
-    expect(find.textContaining('Engine unavailable'), findsOneWidget);
+    expect(find.textContaining('Engine unavailable'), findsNWidgets(2));
+  });
+
+  testWidgets('a failed start position says so even with the best line hidden', (tester) async {
+    final pending = Completer<PositionEval>();
+    await open(tester, standardFen, (_) => pending.future);
+    await tapText(tester, 'Hide best');
+    pending.completeError(StateError('boom'));
+    await tester.pumpAndSettle();
+    expect(find.text('Engine unavailable'), findsOneWidget);
+    expect(find.text('White to move. Engine unavailable.'), findsOneWidget);
+    expect(find.text('Best line hidden'), findsNothing);
+  });
+
+  testWidgets('large text: nothing clips or overflows at 640x360 with system bars', (tester) async {
+    final sem = tester.ensureSemantics();
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.padding = tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 24);
+    await open(tester, standardFen, fakeEval, size: const Size(640, 360));
+    expect(tester.takeException(), isNull);
+    await tapMove(tester, 'a2', 'a3');
+    expect(tester.takeException(), isNull);
+    // The eval chip is scaled into the bar instead of being squeezed.
+    final chip = tester.renderObject<RenderBox>(
+      find.descendant(
+        of: find.ancestor(of: find.textContaining('1... '), matching: find.byType(Row)).first,
+        matching: find.textContaining('0.6'),
+      ),
+    );
+    expect(chip.size.height, greaterThanOrEqualTo(chip.getMaxIntrinsicHeight(chip.size.width)));
+    sem.dispose();
   });
 
   testWidgets('no overflow on play screen at 320x568 with large text scale', (tester) async {
