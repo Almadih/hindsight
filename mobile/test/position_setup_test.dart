@@ -26,6 +26,12 @@ void main() {
     expect(positionFen('rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3').error, isNull);
     // Castling rights that need an off-home king or rook are dropped.
     expect(positionFen('4k3/8/8/8/8/8/8/3K3R w K').fen, '4k3/8/8/8/8/8/8/3K3R w - - 0 1');
+    // Halfmove clock is always reset to 0 while keeping the move number.
+    expect(positionFen('4k3/8/8/8/8/8/8/3QK3 b - - 150 9999').fen, '4k3/8/8/8/8/8/8/3QK3 b - - 0 9999');
+    expect(
+      positionFen('rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3').fen,
+      'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 0 3',
+    );
   });
 
   test('explains what is wrong', () {

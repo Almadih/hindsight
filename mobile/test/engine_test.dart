@@ -8,7 +8,7 @@ import 'package:hindsight/models.dart';
 import 'package:hindsight/native_engine.dart';
 
 class _FakePool implements EnginePool {
-  _FakePool({this.workerCount = 4, this.onSearch});
+  _FakePool({this.workerCount = 4, this.onSearch, this.onStopAll});
 
   @override
   final int workerCount;
@@ -62,7 +62,12 @@ class _FakePool implements EnginePool {
   }
 
   @override
-  void stopAll() => stops++;
+  void stopAll() {
+    stops++;
+    onStopAll?.call(stops);
+  }
+
+  final void Function(int count)? onStopAll;
 }
 
 void main() {
@@ -359,5 +364,71 @@ void main() {
       throwsA(isA<StateError>()),
     );
     expect(pool.stops, greaterThanOrEqualTo(1));
+  });
+
+  test('analyzePositions repeats stopAll until cancelled run ends and stops no later run', () async {
+    final game = parsePgn('1. e4 e5 2. Nf3 Nc6 *');
+    final cancel1 = Completer<void>();
+    final search1 = Completer<List<EngineLine>>();
+    var stopsDuringRun1 = 0;
+
+    final pool = _FakePool(
+      workerCount: 1,
+      onStopAll: (n) {
+        // Ignore the first stopAll; complete the in-flight search only on the repeated stop.
+        if (n == 2 && !search1.isCompleted) {
+          search1.complete([const EngineLine(uci: 'e2e4', cp: 0, pv: ['e2e4'])]);
+        }
+      },
+      onSearch: (w, fen, {required depth, nodes, required movetimeMs, required multiPv, searchmoves}) async {
+        if (fen == game.fens.first && !search1.isCompleted) {
+          cancel1.complete();
+          return search1.future;
+        }
+        final pos = Chess.fromSetup(Setup.parseFen(fen));
+        final u = legalUcis(pos).first;
+        return [EngineLine(uci: u, cp: 0, pv: [u])];
+      },
+    );
+
+    await expectLater(
+      analyzePositions([game.fens.first], depth: 14, multiPv: 1, cancel: cancel1.future, pool: pool),
+      throwsA(isA<StateError>()),
+    );
+    stopsDuringRun1 = pool.stops;
+    expect(stopsDuringRun1, greaterThanOrEqualTo(2));
+
+    // A following run must not receive any stopAll from the cancelled run, and no timer remains active.
+    final nextEval = await analyzePositions([game.fens[1]], depth: 14, multiPv: 1, pool: pool);
+    expect(nextEval, hasLength(1));
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(pool.stops, stopsDuringRun1);
+  });
+
+  test('analyzePositions repeats stopAll for cancelled callback path and stops timer on exit', () async {
+    final game = parsePgn('1. e4 e5 *');
+    final search = Completer<List<EngineLine>>();
+    var shouldCancel = false;
+    final pool = _FakePool(
+      workerCount: 1,
+      onStopAll: (n) {
+        if (n == 2 && !search.isCompleted) {
+          search.complete([const EngineLine(uci: 'e2e4', cp: 0, pv: ['e2e4'])]);
+        }
+      },
+      onSearch: (w, fen, {required depth, nodes, required movetimeMs, required multiPv, searchmoves}) {
+        shouldCancel = true;
+        return search.future;
+      },
+    );
+
+    await expectLater(
+      analyzePositions([game.fens.first], depth: 14, multiPv: 1, cancelled: () => shouldCancel, pool: pool),
+      throwsA(isA<StateError>()),
+    );
+    final stopsAtEnd = pool.stops;
+    expect(stopsAtEnd, greaterThanOrEqualTo(2));
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(pool.stops, stopsAtEnd);
   });
 }

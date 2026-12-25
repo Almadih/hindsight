@@ -203,18 +203,39 @@ Future<List<PositionEval>> analyzePositions(
     if (isCancelled) throw StateError('analysis cancelled');
 
     var active = true;
-    cancel?.then((_) {
+    Timer? stopTimer;
+    void startStopTimer() {
+      if (!active) return;
+      stopTimer ??= Timer.periodic(const Duration(milliseconds: 50), (_) {
+        if (!active) {
+          stopTimer?.cancel();
+          stopTimer = null;
+          return;
+        }
+        if (isCancelled || (cancelled?.call() ?? false)) {
+          isCancelled = true;
+          activePool.stopAll();
+        }
+      });
+    }
+
+    void cancelNow() {
+      if (!active) return;
       isCancelled = true;
-      if (active) activePool.stopAll();
-    });
+      activePool.stopAll();
+      startStopTimer();
+    }
+
+    cancel?.then((_) => cancelNow());
 
     bool checkCancelled() {
       if (!isCancelled && (cancelled?.call() ?? false)) {
-        isCancelled = true;
-        activePool.stopAll();
+        cancelNow();
       }
       return isCancelled;
     }
+
+    if (cancelled != null) startStopTimer();
 
     try {
       await activePool.clearAll();
@@ -374,6 +395,8 @@ Future<List<PositionEval>> analyzePositions(
       return [for (final r in results) r!];
     } finally {
       active = false;
+      stopTimer?.cancel();
+      stopTimer = null;
     }
   });
 }

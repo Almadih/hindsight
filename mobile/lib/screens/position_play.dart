@@ -189,7 +189,12 @@ class _PositionPlayScreenState extends State<PositionPlayScreen> {
         : null;
     final failed = _failed.contains(_fen);
     if (_idx == 0) {
-      return CoachBubble(fill: true, text: result ?? '$side to move. Drag or tap a piece.${failed ? '\nEngine unavailable.' : ''}');
+      final hint = failed
+          ? '\nEngine unavailable.'
+          : result == null && !_evals.containsKey(_fen)
+          ? '\nThinking…'
+          : '';
+      return CoachBubble(fill: true, text: result ?? '$side to move. Drag or tap a piece.$hint');
     }
     final prev = _fens[_idx - 1], before = _evals[prev], after = _evals[_fen], san = _sans[_idx - 1];
     if (before == null || after == null) {

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart' hide Badge;
 
 import '../models.dart';
@@ -139,7 +140,7 @@ class GameMoveStrip extends StatelessWidget {
 }
 
 /// Horizontal move strip for stepping through an engine follow-up line.
-class LineMoveStrip extends StatelessWidget {
+class LineMoveStrip extends StatefulWidget {
   const LineMoveStrip({
     super.key,
     required this.startFen,
@@ -154,29 +155,80 @@ class LineMoveStrip extends StatelessWidget {
   final ValueChanged<int> onStep;
 
   @override
+  State<LineMoveStrip> createState() => _LineMoveStripState();
+}
+
+class _LineMoveStripState extends State<LineMoveStrip> {
+  final _scroll = ScrollController();
+  final _curKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleScroll();
+  }
+
+  @override
+  void didUpdateWidget(LineMoveStrip old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index || old.startFen != widget.startFen || !listEquals(old.sans, widget.sans)) {
+      _scheduleScroll();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _scheduleScroll() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToCurrent());
+  }
+
+  void _scrollToCurrent() {
+    if (!mounted || !_scroll.hasClients) return;
+    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200);
+    if (widget.index == 0) {
+      if (duration == Duration.zero) {
+        _scroll.jumpTo(0);
+      } else {
+        _scroll.animateTo(0, duration: duration, curve: Curves.ease);
+      }
+      return;
+    }
+    final ro = _curKey.currentContext?.findRenderObject();
+    if (ro != null) {
+      _scroll.position.ensureVisible(ro, alignment: 0.5, duration: duration);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final labels = _numbered(startFen, sans);
+    final labels = _numbered(widget.startFen, widget.sans);
     return Row(
       children: [
         IconButton(
           iconSize: 32,
           tooltip: 'Previous move',
-          onPressed: index > 0 ? () => onStep(index - 1) : null,
+          onPressed: widget.index > 0 ? () => widget.onStep(widget.index - 1) : null,
           icon: const Icon(Icons.chevron_left),
         ),
         Expanded(
           child: SingleChildScrollView(
+            controller: _scroll,
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
                 for (var i = 0; i < labels.length; i++)
                   Semantics(
                     button: true,
-                    selected: i + 1 == index,
+                    selected: i + 1 == widget.index,
                     label: labels[i],
                     excludeSemantics: true,
                     child: InkWell(
-                      onTap: () => onStep(i + 1),
+                      key: i + 1 == widget.index ? _curKey : null,
+                      onTap: () => widget.onStep(i + 1),
                       child: Container(
                         constraints: const BoxConstraints(minWidth: 40, minHeight: 48),
                         alignment: Alignment.center,
@@ -186,7 +238,7 @@ class LineMoveStrip extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: i + 1 == index ? kMoveCurrent : null,
+                          color: i + 1 == widget.index ? kMoveCurrent : null,
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
@@ -194,7 +246,7 @@ class LineMoveStrip extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: i < index ? Colors.white : kMuted,
+                            color: i < widget.index ? Colors.white : kMuted,
                           ),
                         ),
                       ),
@@ -207,7 +259,7 @@ class LineMoveStrip extends StatelessWidget {
         IconButton(
           iconSize: 32,
           tooltip: 'Next move',
-          onPressed: index < sans.length ? () => onStep(index + 1) : null,
+          onPressed: widget.index < widget.sans.length ? () => widget.onStep(widget.index + 1) : null,
           icon: const Icon(Icons.chevron_right),
         ),
       ],

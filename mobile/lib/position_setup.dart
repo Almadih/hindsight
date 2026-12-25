@@ -65,7 +65,10 @@ Setup? readSetup(String text) {
     if (promoted > 8 - pawns) return no('$name has too many promoted pieces for its pawns.');
   }
   try {
-    return (fen: Chess.fromSetup(setup).fen, error: null);
+    final parts = Chess.fromSetup(setup).fen.split(' ');
+    // Puzzles ignore the 50-move rule.
+    parts[4] = '0';
+    return (fen: parts.join(' '), error: null);
   } on PositionSetupException catch (e) {
     return no(switch (e.cause) {
       IllegalSetupCause.empty => 'The board is empty.',

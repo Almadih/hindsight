@@ -233,4 +233,44 @@ void main() {
     await open(tester, after(standardFen, 'e2e4'), fakeEval);
     expect(tester.widget<ChessBoard>(find.byType(ChessBoard)).flipped, isTrue);
   });
+
+  testWidgets('starting position shows Thinking… only while searching', (tester) async {
+    final pending = Completer<PositionEval>();
+    await open(tester, standardFen, (_) => pending.future);
+    expect(find.textContaining('Thinking…'), findsOneWidget);
+    pending.complete(line(standardFen, 'e2e4', 30));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Thinking…'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, mated, (_) => Completer<PositionEval>().future);
+    expect(find.textContaining('Thinking…'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, standardFen, (_) => Future<PositionEval>.error(StateError('boom')));
+    expect(find.textContaining('Thinking…'), findsNothing);
+    expect(find.textContaining('Engine unavailable'), findsOneWidget);
+  });
+
+  testWidgets('no overflow on play screen at 320x568 with large text scale', (tester) async {
+    final sem = tester.ensureSemantics();
+    for (final scale in const [1.6, 2.0]) {
+      await tester.pumpWidget(const SizedBox());
+      sfxEnabled = false;
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(size: const Size(320, 568), textScaler: TextScaler.linear(scale)),
+          child: MaterialApp(theme: appTheme(), home: const PositionPlayScreen(fen: standardFen, eval: fakeEval)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tapMove(tester, 'a2', 'a3');
+      expect(find.textContaining('Best was e4'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'scale=$scale');
+    }
+    sem.dispose();
+  });
 }
