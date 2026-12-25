@@ -74,7 +74,7 @@ Hindsight is open source under the GPLv3. It is an independent project, not affi
 • New: Analyze position. Set up a board or paste a FEN, play from it, and see a verdict for each move, the best move and the evaluation.
 • Your last 100 analyzed positions are saved on your device.
 • Touch a piece on the board to see its legal moves.
-• Tap a move count in the summary to jump to those moves.
+• Tap a move count in the summary to jump to the first of those moves.
 • Fixed links to the original game for Chess.com.
 ```
 
