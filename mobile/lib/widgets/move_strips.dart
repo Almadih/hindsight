@@ -9,7 +9,7 @@ import 'badge_icon.dart';
 const _stripKeyBadges = {Badge.brilliant, Badge.great, Badge.blunder};
 
 /// Move numbers for a line starting at [fen]: "19... Rxg2+ 20. Kxg2 Ne5".
-List<String> _numbered(String fen, List<String> sans) {
+List<String> numberedMoves(String fen, List<String> sans) {
   final parts = fen.split(' ');
   var n = int.tryParse(parts.elementAtOrNull(5) ?? '') ?? 1;
   var white = parts[1] == 'w';
@@ -205,7 +205,7 @@ class _LineMoveStripState extends State<LineMoveStrip> {
 
   @override
   Widget build(BuildContext context) {
-    final labels = _numbered(widget.startFen, widget.sans);
+    final labels = numberedMoves(widget.startFen, widget.sans);
     return Row(
       children: [
         IconButton(

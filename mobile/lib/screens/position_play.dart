@@ -35,7 +35,7 @@ class _PositionPlayScreenState extends State<PositionPlayScreen> {
   var _sans = <String>[], _ucis = <String>[];
   int _idx = 0;
   late bool _flipped = widget.fen.split(' ')[1] == 'b';
-  bool _arrow = true;
+  bool _showBest = true;
   String? _selected;
   // Engine results by FEN, and the running searches (completing one cancels it).
   final _evals = <String, PositionEval>{}, _failed = <String>{};
@@ -180,25 +180,14 @@ class _PositionPlayScreenState extends State<PositionPlayScreen> {
 
   CoachBubble _bubble(dc.Position pos) {
     final side = pos.turn == dc.Side.white ? 'White' : 'Black';
-    final result = pos.isCheckmate
-        ? 'Checkmate. ${pos.turn == dc.Side.white ? 'Black' : 'White'} wins.'
-        : pos.isStalemate
-        ? 'Stalemate. It’s a draw.'
-        : pos.isInsufficientMaterial
-        ? 'Draw: insufficient material.'
-        : null;
-    final failed = _failed.contains(_fen);
+    final result = _resultText(pos);
     if (_idx == 0) {
-      final hint = failed
-          ? '\nEngine unavailable.'
-          : result == null && !_evals.containsKey(_fen)
-          ? '\nThinking…'
-          : '';
-      return CoachBubble(fill: true, text: result ?? '$side to move. Drag or tap a piece.$hint');
+      return CoachBubble(fill: true, text: result ?? '$side to move. Drag or tap a piece.');
     }
     final prev = _fens[_idx - 1], before = _evals[prev], after = _evals[_fen], san = _sans[_idx - 1];
     if (before == null || after == null) {
-      final status = '$san: ${failed || _failed.contains(prev) ? 'engine unavailable' : 'Thinking…'}';
+      final failed = _failed.contains(_fen) || _failed.contains(prev);
+      final status = failed ? '$san: engine unavailable' : 'Judging $san…';
       return CoachBubble(fill: true, text: result == null ? status : '$result\n$status');
     }
     final badge = sidelineBadge(before, after, _ucis[_idx - 1]);
@@ -210,6 +199,131 @@ class _PositionPlayScreenState extends State<PositionPlayScreen> {
       title: '$san ${badgeMeta[badge]!.phrase}',
       eval: formatEval(whiteEvalOf(after)),
       text: [if (best != null) 'Best was $best', result ?? '$side to move.'].join('\n'),
+    );
+  }
+
+  String? _resultText(dc.Position pos) => pos.isCheckmate
+      ? 'Checkmate. ${pos.turn == dc.Side.white ? 'Black' : 'White'} wins.'
+      : pos.isStalemate
+      ? 'Stalemate. It’s a draw.'
+      : pos.isInsufficientMaterial
+      ? 'Draw: insufficient material.'
+      : null;
+
+  Widget _bestLineBar(dc.Position pos, bool over, {double? width}) {
+    Widget child;
+    String? semLabel;
+    if (over) {
+      child = const SizedBox.shrink();
+      semLabel = null;
+    } else if (!_showBest) {
+      child = const Text('Best line hidden', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: kMuted));
+      semLabel = 'Best line hidden';
+    } else if (_failed.contains(_fen)) {
+      child = const Text('Engine unavailable', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: kMuted));
+      semLabel = 'Engine unavailable';
+    } else {
+      final ev = _evals[_fen];
+      if (ev == null || ev.lines.isEmpty) {
+        child = const Text('Thinking…', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: kMuted));
+        semLabel = 'Thinking…';
+      } else {
+        final evalText = formatEval(whiteEvalOf(ev));
+        final pv = followUpLine(_fen, ev.lines.first.pv);
+        final moves = numberedMoves(_fen, pv.sans).join(' ');
+        semLabel = moves.isEmpty ? 'Best line: $evalText' : 'Best line: $evalText $moves';
+        child = Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.circular(6)),
+              child: Text(
+                evalText,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: kEvalWhite,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            if (moves.isNotEmpty) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  moves,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: kLight,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        );
+      }
+    }
+    final box = Container(
+      width: width,
+      height: 44,
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(10)),
+      child: child,
+    );
+    return semLabel == null ? box : Semantics(label: semLabel, excludeSemantics: true, child: box);
+  }
+
+  Widget _tb(String label, IconData icon, VoidCallback? onTap) {
+    final c = onTap == null ? kDisabled : kMuted;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 72, minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 26, color: c),
+                Text(label, style: TextStyle(fontSize: 12, color: c)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _moveStrip() {
+    if (_sans.isNotEmpty) {
+      return LineMoveStrip(startFen: widget.fen, sans: _sans, index: _idx, onStep: _goTo);
+    }
+    return SizedBox(
+      height: 48,
+      child: Row(
+        children: const [
+          SizedBox(width: 48, height: 48, child: Icon(Icons.chevron_left, size: 32, color: kDisabled)),
+          Expanded(
+            child: Center(
+              child: Text(
+                'Your moves appear here',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 14, color: kMuted),
+              ),
+            ),
+          ),
+          SizedBox(width: 48, height: 48, child: Icon(Icons.chevron_right, size: 32, color: kDisabled)),
+        ],
+      ),
     );
   }
 
@@ -231,86 +345,120 @@ class _PositionPlayScreenState extends State<PositionPlayScreen> {
           ),
         ],
       ),
-      body: LayoutBuilder(
-        builder: (_, c) {
-          final wide = c.maxWidth > c.maxHeight;
-          final size = wide
-              ? math.max(100.0, math.min(c.maxHeight - 8, c.maxWidth * 0.55 - kEvalBarWidth))
-              : math.min(c.maxWidth - kEvalBarWidth - 16, c.maxHeight * 0.55);
-          final coach = Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-            child: Semantics(liveRegion: true, child: bubble),
-          );
-          final board = Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              EvalBar(ev: known == null ? const WhiteEval(0, null) : whiteEvalOf(known), height: size, flipped: _flipped),
-              ChessBoard(
-                fen: _fen,
-                size: size,
-                flipped: _flipped,
-                lastMove: _idx > 0 ? _ucis[_idx - 1] : null,
-                badge: bubble.badge,
-                arrows: _arrow && best != null ? [best] : const [],
-                selected: _selected,
-                onTap: over ? null : _tapSquare,
-                onMove: over ? null : _userMove,
-                onSwipe: (d) => _goTo(_idx + d),
-              ),
-            ],
-          );
-          final controls = SafeArea(
-            top: false,
-            child: Column(
-              children: [
-                LineMoveStrip(startFen: widget.fen, sans: _sans, index: _idx, onStep: _goTo),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
-                  child: Row(
-                    children: [
-                      InkWell(
-                        onTap: () => setState(() => _arrow = !_arrow),
-                        borderRadius: BorderRadius.circular(8),
-                        child: SizedBox(
-                          width: 88,
-                          height: 56,
-                          // Scales down rather than wrap with large system fonts.
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Column(
-                              children: [
-                                Icon(_arrow ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 26, color: kMuted),
-                                Text(_arrow ? 'Hide arrow' : 'Show arrow', style: const TextStyle(fontSize: 12, color: kMuted)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(child: GreenButton('Play best', onPressed: best == null ? null : () => _playBest(best))),
-                    ],
+      body: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (_, c) {
+            final wide = c.maxWidth > c.maxHeight;
+            final coach = Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+              child: Semantics(liveRegion: true, child: bubble),
+            );
+            final strip = _moveStrip();
+            final buttonRow = Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
+              child: Row(
+                children: [
+                  _tb(
+                    _showBest ? 'Hide best' : 'Show best',
+                    _showBest ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                    () => setState(() => _showBest = !_showBest),
                   ),
+                  const SizedBox(width: 8),
+                  Expanded(child: GreenButton('Play best', onPressed: best == null ? null : () => _playBest(best))),
+                ],
+              ),
+            );
+            if (wide) {
+              final size = math.max(100.0, math.min(c.maxHeight - 8, c.maxWidth * 0.55 - kEvalBarWidth));
+              final board = Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  EvalBar(ev: known == null ? const WhiteEval(0, null) : whiteEvalOf(known), height: size, flipped: _flipped),
+                  ChessBoard(
+                    fen: _fen,
+                    size: size,
+                    flipped: _flipped,
+                    lastMove: _idx > 0 ? _ucis[_idx - 1] : null,
+                    badge: bubble.badge,
+                    arrows: _showBest && best != null ? [best] : const [],
+                    selected: _selected,
+                    onTap: over ? null : _tapSquare,
+                    onMove: over ? null : _userMove,
+                    onSwipe: (d) => _goTo(_idx + d),
+                  ),
+                ],
+              );
+              final bubbleH = math.min(112.0, math.max(64.0, c.maxHeight - 176.0));
+              return Row(
+                children: [
+                  SizedBox(width: size + kEvalBarWidth, child: Center(child: board)),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        SizedBox(height: bubbleH, child: coach),
+                        strip,
+                        const SizedBox(height: 6),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: _bestLineBar(pos, over),
+                        ),
+                        const Spacer(),
+                        buttonRow,
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            }
+            // Portrait: shrink bubble first (112 -> 76), then board, so controls always stay visible.
+            const maxBubble = 112.0;
+            const minBubble = 76.0;
+            final stripH = math.max(48.0, MediaQuery.textScalerOf(context).scale(16.0) * 1.5 + 14.0);
+            const bestGap = 4.0;
+            const bestH = 44.0;
+            const buttonRowH = 72.0; // 4 top + 56 button + 4 shadow + 8 bottom
+            final chrome = stripH + bestGap + bestH + buttonRowH;
+            final preferredSize = math.min(c.maxWidth - kEvalBarWidth - 16, c.maxHeight * 0.55);
+            final available = math.max(0.0, c.maxHeight - chrome);
+            final deficit = math.max(0.0, maxBubble + preferredSize - available);
+            final shrinkBubble = math.min(deficit, maxBubble - minBubble);
+            final bubbleH = maxBubble - shrinkBubble;
+            final size = math.max(100.0, preferredSize - (deficit - shrinkBubble));
+            final free = math.max(0.0, available - bubbleH - size);
+            final topBalance = free > 160 ? (free - 160) * 0.35 : 0.0;
+            final board = Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                EvalBar(ev: known == null ? const WhiteEval(0, null) : whiteEvalOf(known), height: size, flipped: _flipped),
+                ChessBoard(
+                  fen: _fen,
+                  size: size,
+                  flipped: _flipped,
+                  lastMove: _idx > 0 ? _ucis[_idx - 1] : null,
+                  badge: bubble.badge,
+                  arrows: _showBest && best != null ? [best] : const [],
+                  selected: _selected,
+                  onTap: over ? null : _tapSquare,
+                  onMove: over ? null : _userMove,
+                  onSwipe: (d) => _goTo(_idx + d),
                 ),
               ],
-            ),
-          );
-          if (wide) {
-            return Row(
+            );
+            return Column(
               children: [
-                SizedBox(width: size + kEvalBarWidth, child: Center(child: board)),
-                Expanded(child: Column(children: [Expanded(child: coach), controls])),
+                if (topBalance > 0) SizedBox(height: topBalance),
+                SizedBox(height: bubbleH, child: coach),
+                Center(child: board),
+                strip,
+                const SizedBox(height: bestGap),
+                Center(child: _bestLineBar(pos, over, width: size + kEvalBarWidth)),
+                const Spacer(),
+                buttonRow,
               ],
             );
-          }
-          return Column(
-            children: [
-              // Fixed-height coach area (scrolls inside; shrinks on short screens) so the board never resizes.
-              Flexible(child: SizedBox(height: 170, child: coach)),
-              Center(child: board),
-              controls,
-            ],
-          );
-        },
+          },
+        ),
       ),
     );
   }

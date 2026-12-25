@@ -87,11 +87,15 @@ void main() {
     expect(arrowOf('e2', 'e4'), findsNothing);
     expect(arrow, findsOneWidget); // Black's best now
 
-    await tapText(tester, 'Hide arrow');
+    await tapText(tester, 'Hide best');
     expect(arrow, findsNothing);
+    expect(find.text('Best line hidden'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Best line:')), findsNothing);
     expect(find.textContaining('Best was e4'), findsOneWidget);
-    await tapText(tester, 'Show arrow');
+    await tapText(tester, 'Show best');
     expect(arrow, findsOneWidget);
+    expect(find.text('Best line hidden'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp(r'^Best line:')), findsOneWidget);
     sem.dispose();
   });
 
@@ -190,7 +194,8 @@ void main() {
       return c.future;
     });
     await tapMove(tester, 'e2', 'e4');
-    expect(find.text('e4: Thinking…'), findsOneWidget);
+    expect(find.text('Judging e4…'), findsOneWidget);
+    expect(find.text('Thinking…'), findsOneWidget); // only in best-line row, not repeated in bubble
     await tapMove(tester, 'e7', 'e5'); // the start position is now dropped
     asked.first.$2.completeError(StateError('analysis cancelled'));
     await tester.pumpAndSettle();
@@ -213,7 +218,15 @@ void main() {
 
   testWidgets('no overflow and a steady board on small, wide and tablet screens', (tester) async {
     final sem = tester.ensureSemantics();
-    for (final size in const [Size(320, 568), Size(568, 320), Size(412, 915), Size(800, 1280), Size(1280, 800)]) {
+    for (final size in const [
+      Size(320, 568),
+      Size(360, 640),
+      Size(376, 830),
+      Size(412, 915),
+      Size(640, 360),
+      Size(800, 1280),
+      Size(1280, 800),
+    ]) {
       await tester.pumpWidget(const SizedBox());
       final pending = Completer<PositionEval>();
       final first = after(standardFen, 'a2a3');
@@ -227,6 +240,66 @@ void main() {
       expect(tester.takeException(), isNull, reason: '$size');
     }
     sem.dispose();
+  });
+
+  testWidgets('best line shows numbered moves for White and Black to move, and hides cleanly', (tester) async {
+    final sem = tester.ensureSemantics();
+    const puzzleFen = 'r2qkb1r/pp2nppp/3p4/2pNN1B1/2BnP3/3P4/PPP2PPP/R2bK2R w KQkq - 0 1';
+    const blackFen = 'r2qkb1r/pp2nppp/3p1N2/2p1N1B1/2BnP3/3P4/PPP2PPP/R2bK2R b KQkq - 1 1';
+    await open(
+      tester,
+      puzzleFen,
+      (fen) async => PositionEval(fen, [
+        if (fen == puzzleFen)
+          const EngineLine(uci: 'd5f6', mate: 2, pv: ['d5f6', 'g7f6', 'c4f7'])
+        else
+          const EngineLine(uci: 'g7f6', mate: -1, pv: ['g7f6', 'c4f7']),
+      ]),
+      size: const Size(376, 830),
+    );
+    expect(find.text('1. Nf6+ gxf6 2. Bxf7#'), findsOneWidget);
+    expect(find.text('M2'), findsNWidgets(2)); // eval bar + best-line chip
+    expect(find.bySemanticsLabel('Best line: M2 1. Nf6+ gxf6 2. Bxf7#'), findsOneWidget);
+    expect(find.text('Your moves appear here'), findsOneWidget);
+
+    await tapText(tester, 'Hide best');
+    expect(arrow, findsNothing);
+    expect(find.text('Best line hidden'), findsOneWidget);
+    expect(find.text('1. Nf6+ gxf6 2. Bxf7#'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Nf6|Bxf7')), findsNothing);
+    await tapText(tester, 'Show best');
+    expect(find.text('1. Nf6+ gxf6 2. Bxf7#'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await open(
+      tester,
+      blackFen,
+      (fen) async => PositionEval(fen, const [EngineLine(uci: 'g7f6', mate: -1, pv: ['g7f6', 'c4f7'])]),
+      size: const Size(376, 830),
+    );
+    expect(find.text('1... gxf6 2. Bxf7#'), findsOneWidget);
+    expect(find.bySemanticsLabel('Best line: M1 1... gxf6 2. Bxf7#'), findsOneWidget);
+    sem.dispose();
+  });
+
+  testWidgets('board position stays fixed across thinking, verdict and mate', (tester) async {
+    final pending = Completer<PositionEval>();
+    await open(
+      tester,
+      mateInOne,
+      (fen) => fen == mateInOne ? pending.future : Future.value(PositionEval(fen, const [])),
+      size: const Size(376, 830),
+    );
+    final thinkingBoard = tester.getRect(find.byType(ChessBoard));
+    pending.complete(line(mateInOne, 'a1a8', 900));
+    await tester.pumpAndSettle();
+    final verdictBoard = tester.getRect(find.byType(ChessBoard));
+    expect(verdictBoard, thinkingBoard);
+
+    await tapMove(tester, 'a1', 'a8');
+    final mateBoard = tester.getRect(find.byType(ChessBoard));
+    expect(mateBoard, thinkingBoard);
+    expect(find.textContaining('Checkmate. White wins.'), findsWidgets);
   });
 
   testWidgets('Black to move puts Black at the bottom', (tester) async {
