@@ -30,7 +30,10 @@ class GreenButton extends StatelessWidget {
               child: Container(
                 height: 56,
                 alignment: Alignment.center,
-                child: Text(label, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white)),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white)),
+                ),
               ),
             ),
           ),

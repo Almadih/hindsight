@@ -155,7 +155,10 @@ class _PositionSetupScreenState extends State<PositionSetupScreen> {
             decoration: _picked(selected == true),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Icon(icon, size: 24, color: color),
-              Text(label, semanticsLabel: semanticsLabel, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: color)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label, semanticsLabel: semanticsLabel, style: TextStyle(fontSize: 12, color: color)),
+              ),
             ]),
           ),
         ),
@@ -233,7 +236,7 @@ class _PositionSetupScreenState extends State<PositionSetupScreen> {
           textStyle: const WidgetStatePropertyAll(TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
         ),
         segments: [
-          for (final side in Side.values) ButtonSegment(value: side, icon: _swatch(side), label: Text('${_sideName(side)} to move')),
+          for (final side in Side.values) ButtonSegment(value: side, icon: _swatch(side), label: FittedBox(fit: BoxFit.scaleDown, child: Text('${_sideName(side)} to move'))),
         ],
         selected: {_setup.turn},
         onSelectionChanged: (s) => _edit(turn: s.first),

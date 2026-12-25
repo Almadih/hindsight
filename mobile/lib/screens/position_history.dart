@@ -4,12 +4,23 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
 import '../position_history.dart';
+import '../review_logic.dart';
 import '../theme.dart';
+import '../widgets/board.dart';
 import '../widgets/move_strips.dart';
 import 'position_play.dart';
 
 const _miniBoardSize = 88.0;
 const _maxContentWidth = 640.0;
+
+/// Whose move it is, or how the game ended, in the position the thumbnail shows.
+String _stateLabel(String fen) {
+  final pos = positionOf(fen)!;
+  if (pos.isCheckmate) return 'Checkmate';
+  if (pos.isStalemate) return 'Stalemate';
+  if (pos.isInsufficientMaterial) return 'Draw';
+  return fen.split(' ')[1] == 'b' ? 'Black to move' : 'White to move';
+}
 
 /// List of previously analyzed positions saved on this device.
 class PositionHistoryScreen extends StatefulWidget {
@@ -29,7 +40,11 @@ class _PositionHistoryScreenState extends State<PositionHistoryScreen> {
     if (mounted) setState(() => _items = loadPositions());
   }
 
+  // A SnackBar outlives this screen, so its Undo is removed on the way out.
+  void _dismissUndo() => ScaffoldMessenger.of(context).removeCurrentSnackBar();
+
   Future<void> _open(SavedPosition entry) async {
+    _dismissUndo();
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PositionPlayScreen(
@@ -42,18 +57,19 @@ class _PositionHistoryScreenState extends State<PositionHistoryScreen> {
     _reload();
   }
 
-  void _delete(int index, SavedPosition entry) {
-    deletePositionAt(index);
-    setState(() => _items = loadPositions());
+  void _delete(SavedPosition entry) {
+    deletePosition(entry);
+    _reload();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: const Text('Position deleted'),
+          persist: false,
           action: SnackBarAction(
             label: 'Undo',
             onPressed: () {
-              restorePosition(index, entry);
+              restorePosition(entry);
               _reload();
             },
           ),
@@ -61,11 +77,11 @@ class _PositionHistoryScreenState extends State<PositionHistoryScreen> {
       );
   }
 
-  Future<void> _showItemMenu(int index, SavedPosition entry) async {
+  Future<void> _showItemMenu(SavedPosition entry) async {
     final action = await showDialog<String>(
       context: context,
       builder: (c) => SimpleDialog(
-        title: Text(entry.blackToMove ? 'Black to move' : 'White to move'),
+        title: Text(_stateLabel(entry.finalFen)),
         children: [
           SimpleDialogOption(
             onPressed: () => Navigator.pop(c, 'delete'),
@@ -86,7 +102,7 @@ class _PositionHistoryScreenState extends State<PositionHistoryScreen> {
         ],
       ),
     );
-    if (action == 'delete' && mounted) _delete(index, entry);
+    if (action == 'delete' && mounted) _delete(entry);
   }
 
   Future<void> _confirmClearAll() async {
@@ -105,6 +121,7 @@ class _PositionHistoryScreenState extends State<PositionHistoryScreen> {
       ),
     );
     if (ok != true || !mounted) return;
+    _dismissUndo();
     await clearPositions();
     _reload();
   }
@@ -133,11 +150,11 @@ class _PositionHistoryScreenState extends State<PositionHistoryScreen> {
         ),
       );
 
-  Widget _row(int index, SavedPosition entry) {
-    final turnLabel = entry.blackToMove ? 'Black to move' : 'White to move';
+  Widget _row(SavedPosition entry) {
+    final stateLabel = _stateLabel(entry.finalFen);
     final movesText = entry.sans.isEmpty ? 'No moves played' : numberedMoves(entry.fen, entry.sans).join(' ');
     final dateText = formatPositionDate(entry.time);
-    final semLabel = '$turnLabel. $movesText. $dateText';
+    final semLabel = '$stateLabel. $movesText. $dateText';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -150,13 +167,13 @@ class _PositionHistoryScreenState extends State<PositionHistoryScreen> {
           decoration: BoxDecoration(color: kDanger, borderRadius: BorderRadius.circular(12)),
           child: const Icon(Icons.delete_outline, color: Colors.white),
         ),
-        onDismissed: (_) => _delete(index, entry),
+        onDismissed: (_) => _delete(entry),
         child: Semantics(
           button: true,
           label: semLabel,
           excludeSemantics: true,
           customSemanticsActions: {
-            const CustomSemanticsAction(label: 'Delete'): () => _delete(index, entry),
+            const CustomSemanticsAction(label: 'Delete'): () => _delete(entry),
           },
           onTap: () => _open(entry),
           child: Material(
@@ -165,7 +182,7 @@ class _PositionHistoryScreenState extends State<PositionHistoryScreen> {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () => _open(entry),
-              onLongPress: () => _showItemMenu(index, entry),
+              onLongPress: () => _showItemMenu(entry),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Row(
@@ -185,7 +202,7 @@ class _PositionHistoryScreenState extends State<PositionHistoryScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            turnLabel,
+                            stateLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white),
@@ -224,31 +241,34 @@ class _PositionHistoryScreenState extends State<PositionHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Position history'),
-        actions: [
-          if (_items.isNotEmpty)
-            TextButton(
-              onPressed: _confirmClearAll,
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              child: const Text('Clear all'),
-            ),
-        ],
-      ),
-      body: SafeArea(
-        child: _items.isEmpty
-            ? _empty()
-            : Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _items.length,
-                    itemBuilder: (_, i) => _row(i, _items[i]),
+    return PopScope(
+      onPopInvokedWithResult: (_, _) => _dismissUndo(),
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Position history'),
+          actions: [
+            if (_items.isNotEmpty)
+              TextButton(
+                onPressed: _confirmClearAll,
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                child: const Text('Clear all'),
+              ),
+          ],
+        ),
+        body: SafeArea(
+          child: _items.isEmpty
+              ? _empty()
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _items.length,
+                      itemBuilder: (_, i) => _row(_items[i]),
+                    ),
                   ),
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -261,28 +281,10 @@ class _MiniBoard extends StatelessWidget {
   final double size;
   final bool flipped;
 
-  static Map<int, String> _parsePieces(String fen) {
-    final m = <int, String>{};
-    var r = 7;
-    for (final row in fen.split(' ')[0].split('/')) {
-      var f = 0;
-      for (final ch in row.split('')) {
-        final n = int.tryParse(ch);
-        if (n != null) {
-          f += n;
-        } else {
-          m[r * 8 + f++] = (ch == ch.toUpperCase() ? 'w' : 'b') + ch.toUpperCase();
-        }
-      }
-      r--;
-    }
-    return m;
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = size / 8;
-    final pieces = _parsePieces(fen);
+    final pieces = parsePieces(fen);
     return RepaintBoundary(
       child: ExcludeSemantics(
         child: SizedBox(

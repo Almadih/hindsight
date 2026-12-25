@@ -107,6 +107,7 @@ class ReviewMenu extends StatelessWidget {
     nav.popUntil((r) => r.isFirst);
     messenger.showSnackBar(SnackBar(
       content: Text('Blocked $name.', maxLines: 2, overflow: TextOverflow.ellipsis),
+      persist: false,
       action: SnackBarAction(label: 'Undo', onPressed: () => prefs.unblockPlayer(name)),
     ));
   }

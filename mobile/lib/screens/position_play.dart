@@ -55,28 +55,10 @@ class _PositionPlayScreenState extends State<PositionPlayScreen> {
   @override
   void initState() {
     super.initState();
-    _fens = [widget.fen];
-    _sans = <String>[];
-    _ucis = <String>[];
-    var pos = positionOf(widget.fen);
-    if (pos != null) {
-      for (final uci in widget.initialMoves) {
-        final dc.Move? parsed;
-        try {
-          parsed = dc.Move.parse(uci);
-        } catch (_) {
-          break;
-        }
-        if (parsed is! dc.NormalMove) break;
-        final norm = pos!.normalizeMove(parsed);
-        final res = playUci(pos, norm.uci);
-        if (res == null) break;
-        _fens.add(res.$1.fen);
-        _sans.add(res.$2);
-        _ucis.add(standardUci(pos, norm));
-        pos = res.$1;
-      }
-    }
+    final line = replayLine(widget.fen, widget.initialMoves);
+    _fens = line.fens;
+    _sans = line.sans;
+    _ucis = line.ucis;
     _idx = _sans.length;
     _savedMoves = savePosition(
       widget.fen,

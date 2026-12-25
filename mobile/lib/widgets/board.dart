@@ -12,7 +12,7 @@ const _names = {'P': 'pawn', 'N': 'knight', 'B': 'bishop', 'R': 'rook', 'Q': 'qu
 int _sq(String name) => (name.codeUnitAt(1) - 49) * 8 + name.codeUnitAt(0) - 97;
 
 /// square index (a1 = 0) -> 'wK' style piece code
-Map<int, String> _parse(String fen) {
+Map<int, String> parsePieces(String fen) {
   final m = <int, String>{};
   var r = 7;
   for (final row in fen.split(' ')[0].split('/')) {
@@ -65,7 +65,7 @@ class ChessBoard extends StatefulWidget {
 }
 
 class _ChessBoardState extends State<ChessBoard> {
-  late Map<int, String> _pieces = _parse(widget.fen);
+  late Map<int, String> _pieces = parsePieces(widget.fen);
   late Map<int, int> _ids = {for (final s in _pieces.keys) s: s};
   int _next = 64;
   int? _dragFrom;
@@ -76,7 +76,7 @@ class _ChessBoardState extends State<ChessBoard> {
   void didUpdateWidget(ChessBoard old) {
     super.didUpdateWidget(old);
     if (old.fen == widget.fen) return;
-    final nw = _parse(widget.fen);
+    final nw = parsePieces(widget.fen);
     final lm = widget.lastMove;
     final from = lm == null ? -1 : _sq(lm.substring(0, 2)), to = lm == null ? -1 : _sq(lm.substring(2, 4));
     final ids = <int, int>{};

@@ -9,6 +9,7 @@ import 'package:hindsight/screens/position_history.dart';
 import 'package:hindsight/screens/position_play.dart';
 import 'package:hindsight/screens/position_setup.dart';
 import 'package:hindsight/theme.dart';
+import 'package:hindsight/widgets/green_button.dart';
 import 'package:hindsight/widgets/sfx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -157,7 +158,84 @@ void main() {
     });
   });
 
+  group('stored lines are kept', () {
+    List<List<String>> lines() => [for (final e in loadPositions()) e.moves];
+
+    test('a line that another entry holds is bumped, not overwritten', () {
+      savePosition(standardFen, ['d2d4', 'd7d5'], time: 100);
+      var own = savePosition(standardFen, const [], time: 200);
+      own = savePosition(standardFen, ['e2e4'], replaces: own, time: 300);
+      own = savePosition(standardFen, ['d2d4'], replaces: own, time: 400);
+      expect(own, isNull);
+      own = savePosition(standardFen, ['d2d4', 'd7d5'], replaces: own, time: 500);
+      savePosition(standardFen, ['c2c4'], replaces: own, time: 600);
+      expect(lines(), [['c2c4'], ['d2d4', 'd7d5']]);
+    });
+
+    test('an undecodable entry survives next to saves, deletes and Undo', () async {
+      await prefs.setStringList(positionsKey, ['not json{{{']);
+      final own = savePosition(standardFen, ['e2e4'], time: 100);
+      savePosition(standardFen, ['d2d4'], replaces: own, time: 200);
+      final entry = loadPositions().single;
+      deletePosition(entry);
+      restorePosition(entry);
+      expect(prefs.getStringList(positionsKey), contains('not json{{{'));
+      expect(lines(), [['d2d4']]);
+    });
+
+    test('Undo keeps newest first after other changes', () {
+      savePosition(standardFen, ['e2e4'], time: 100);
+      savePosition(_fenBlack, const [], time: 200);
+      savePosition(_fenEndgame, const [], time: 300);
+      final middle = loadPositions()[1];
+      deletePosition(middle);
+      savePosition(standardFen, ['d2d4'], time: 400);
+      restorePosition(middle);
+      expect([for (final e in loadPositions()) e.time], [400, 300, 200, 100]);
+    });
+
+    test('dates compare calendar days across a clock change', () {
+      // Meaningful with TZ=America/New_York, where 8 March 2026 has 23 hours.
+      final then = DateTime(2026, 3, 8, 12).millisecondsSinceEpoch;
+      expect(formatPositionDate(then, now: DateTime(2026, 3, 9, 12)), 'Yesterday');
+    });
+  });
+
+  group('bad stored data', () {
+    test('an out-of-range time skips only that entry', () async {
+      await prefs.setStringList(positionsKey, [
+        jsonEncode({'fen': standardFen, 'moves': [], 'time': 9000000000000000}),
+        jsonEncode({'fen': _fenEndgame, 'moves': [], 'time': 1}),
+      ]);
+      expect(loadPositions().single.fen, _fenEndgame);
+    });
+
+    testWidgets('a non-list value does not stop either screen from opening', (tester) async {
+      await prefs.setString(positionsKey, 'oops');
+      await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const PositionHistoryScreen()));
+      expect(find.text('No positions yet'), findsOneWidget);
+      await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const PositionPlayScreen(fen: standardFen, eval: _fakeEval)));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(loadPositions(), hasLength(1));
+    });
+  });
+
   group('PositionPlayScreen persistence', () {
+    testWidgets('replaying part of a stored line leaves it alone', (tester) async {
+      final sem = tester.ensureSemantics();
+      savePosition(standardFen, ['d2d4', 'd7d5'], time: 100);
+      await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const PositionPlayScreen(fen: standardFen, eval: _fakeEval)));
+      await tester.pumpAndSettle();
+      await _tapMove(tester, 'd2', 'd4');
+      expect([for (final e in loadPositions()) e.moves], [['d2d4', 'd7d5']]);
+      await tester.tap(find.byTooltip('Previous move'));
+      await tester.pumpAndSettle();
+      await _tapMove(tester, 'c2', 'c4');
+      expect([for (final e in loadPositions()) e.moves], [['c2c4'], ['d2d4', 'd7d5']]);
+      sem.dispose();
+    });
+
     testWidgets('saves on open and after each move; simulated restart restores line', (tester) async {
       final sem = tester.ensureSemantics();
       await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const PositionPlayScreen(fen: standardFen, eval: _fakeEval)));
@@ -245,8 +323,8 @@ void main() {
       await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const PositionHistoryScreen()));
       await tester.pumpAndSettle();
 
-      // Swipe delete the middle entry (Black to move).
-      await tester.drag(find.text('Black to move'), const Offset(-400, 0));
+      // Swipe delete the middle entry.
+      await tester.drag(find.textContaining('1... e5'), const Offset(-400, 0));
       await tester.pumpAndSettle();
       expect(find.text('Position deleted'), findsOneWidget);
       expect(loadPositions(), hasLength(2));
@@ -260,13 +338,97 @@ void main() {
       expect(list[1].fen, _fenBlack);
     });
 
+    Future<void> deleteRow(WidgetTester tester) async {
+      savePosition(standardFen, ['e2e4'], time: 100);
+      savePosition(_fenEndgame, const [], time: 200);
+      await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const PositionHistoryScreen(eval: _fakeEval)));
+      await tester.pumpAndSettle();
+      await tester.drag(find.textContaining('1. e4'), const Offset(-400, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Undo'), findsOneWidget);
+    }
+
+    testWidgets('Undo expires', (tester) async {
+      await deleteRow(tester);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Undo'), findsNothing);
+    });
+
+    testWidgets('opening a row removes Undo', (tester) async {
+      await deleteRow(tester);
+      await tester.tap(find.text('No moves played'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PositionPlayScreen), findsOneWidget);
+      expect(find.text('Undo'), findsNothing);
+    });
+
+    testWidgets('leaving the screen removes Undo', (tester) async {
+      savePosition(standardFen, ['e2e4'], time: 100);
+      await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const PositionSetupScreen()));
+      await tester.tap(find.byTooltip('History'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.textContaining('1. e4'), const Offset(-400, 0));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Undo'), findsNothing);
+    });
+
+    testWidgets('Clear all removes Undo', (tester) async {
+      await deleteRow(tester);
+      await tester.tap(find.text('Clear all'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Clear all').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Undo'), findsNothing);
+      expect(loadPositions(), isEmpty);
+    });
+
+    testWidgets('rows describe the final position', (tester) async {
+      savePosition(standardFen, ['f2f3', 'e7e5', 'g2g4', 'd8h4'], time: 100);
+      savePosition('7k/8/6K1/8/8/8/8/5Q2 w - - 0 1', ['f1f7'], time: 200);
+      savePosition('4k3/8/8/8/8/8/3p4/4K3 w - - 0 1', ['e1d2'], time: 300);
+      await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const PositionHistoryScreen()));
+      await tester.pumpAndSettle();
+      for (final label in ['Checkmate', 'Stalemate', 'Draw']) {
+        expect(find.text(label), findsOneWidget);
+      }
+    });
+
+    testWidgets('large text is scaled down, not cut or broken', (tester) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(MaterialApp(
+        theme: appTheme(),
+        home: Scaffold(body: SizedBox(width: 120, child: GreenButton('Play best', onPressed: () {}))),
+      ));
+      void laidOutInFull(String label) {
+        final box = tester.renderObject<RenderBox>(find.text(label));
+        expect(box.size.width, greaterThan(box.getMaxIntrinsicWidth(double.infinity) - 0.5), reason: label);
+      }
+
+      laidOutInFull('Play best');
+      expect(tester.getRect(find.text('Play best')).width, lessThanOrEqualTo(120));
+
+      await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const PositionSetupScreen()));
+      await tester.pumpAndSettle();
+      for (final label in ['Erase', 'Paste FEN', 'White to move']) {
+        laidOutInFull(label);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('screen reader gets one row label and custom Delete action', (tester) async {
       final sem = tester.ensureSemantics();
       savePosition(standardFen, ['e2e4'], time: DateTime.now().millisecondsSinceEpoch);
       await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const PositionHistoryScreen()));
       await tester.pumpAndSettle();
 
-      final rowNode = find.bySemanticsLabel(RegExp(r'^White to move\. 1\. e4\.'));
+      final rowNode = find.bySemanticsLabel(RegExp(r'^Black to move\. 1\. e4\.'));
       expect(rowNode, findsOneWidget);
       final data = tester.getSemantics(rowNode).getSemanticsData();
       expect(data.customSemanticsActionIds, isNotEmpty);

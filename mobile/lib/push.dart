@@ -54,6 +54,7 @@ Future<void> initPush({
       ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(
         SnackBar(
           content: Text(text),
+          persist: false,
           action: url == null ? null : SnackBarAction(label: 'Open', onPressed: () => onOpenUrl(url)),
         ),
       );
