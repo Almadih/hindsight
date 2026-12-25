@@ -40,8 +40,10 @@ class _PositionHistoryScreenState extends State<PositionHistoryScreen> {
     if (mounted) setState(() => _items = loadPositions());
   }
 
-  // A SnackBar outlives this screen, so its Undo is removed on the way out.
-  void _dismissUndo() => ScaffoldMessenger.of(context).removeCurrentSnackBar();
+  // A SnackBar outlives this screen; clear queued ones and drop the current one at once.
+  void _dismissUndo() => ScaffoldMessenger.of(context)
+    ..clearSnackBars()
+    ..removeCurrentSnackBar();
 
   Future<void> _open(SavedPosition entry) async {
     _dismissUndo();
@@ -60,6 +62,7 @@ class _PositionHistoryScreenState extends State<PositionHistoryScreen> {
   void _delete(SavedPosition entry) {
     deletePosition(entry);
     _reload();
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(

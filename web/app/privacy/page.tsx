@@ -37,8 +37,7 @@ export default function PrivacyPolicy() {
         </p>
         <p className={P}>
           <strong>On-device preferences:</strong> Recent usernames you look up (up to 5), your last chosen platform, engine depth, sound setting, blocked players, whether you accepted the terms, and the last 100 positions you analyze (mobile app only) are stored
-          locally on your device (<code className="text-fg">localStorage</code> on the web, <code className="text-fg">SharedPreferences</code> on Android) and
-          are never sent to us. On Android, if you have Google backup on, it may include them.
+          locally on your device (<code className="text-fg">localStorage</code> on the web, <code className="text-fg">SharedPreferences</code> on Android). We never receive these lists or the positions you analyze; when you look up a username, that username and its platform are sent to our server to find its games. On Android, if you have Google backup on, it may include this on-device data.
         </p>
       </section>
 

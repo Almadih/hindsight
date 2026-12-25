@@ -375,6 +375,58 @@ void main() {
       expect(find.text('Undo'), findsNothing);
     });
 
+    testWidgets('swiping a row away and opening another before resize ends does not show Undo', (tester) async {
+      savePosition(standardFen, ['e2e4'], time: 100);
+      savePosition(_fenEndgame, const [], time: 200);
+      await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const PositionHistoryScreen(eval: _fakeEval)));
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.textContaining('1. e4'), const Offset(-400, 0));
+      await tester.pump();
+      await tester.tap(find.text('No moves played'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PositionPlayScreen), findsOneWidget);
+      expect(loadPositions().any((e) => e.fen == standardFen), isFalse);
+      expect(find.text('Undo'), findsNothing);
+    });
+
+    testWidgets('deleting two rows and leaving quickly does not show queued Undo', (tester) async {
+      savePosition(standardFen, ['e2e4'], time: 100);
+      savePosition(_fenBlack, ['e7e5'], time: 200);
+      await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const PositionSetupScreen()));
+      await tester.tap(find.byTooltip('History'));
+      await tester.pumpAndSettle();
+
+      // Delete row 1 so its SnackBar is showing.
+      await tester.drag(find.textContaining('1. e4'), const Offset(-400, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Undo'), findsOneWidget);
+
+      // Delete row 2 (queues a second SnackBar behind the first's exit animation).
+      await tester.drag(find.textContaining('1... e5'), const Offset(-400, 0));
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Leave before the first SnackBar finishes hiding.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(PositionSetupScreen), findsOneWidget);
+      expect(find.text('Undo'), findsNothing);
+    });
+
+    testWidgets('deleting from item menu still shows Undo', (tester) async {
+      savePosition(standardFen, ['e2e4'], time: 100);
+      await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const PositionHistoryScreen()));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.textContaining('1. e4'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(loadPositions(), isEmpty);
+      expect(find.text('Undo'), findsOneWidget);
+    });
+
     testWidgets('Clear all removes Undo', (tester) async {
       await deleteRow(tester);
       await tester.tap(find.text('Clear all'));
