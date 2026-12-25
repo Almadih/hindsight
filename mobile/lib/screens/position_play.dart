@@ -174,7 +174,7 @@ class _PositionPlayScreenState extends State<PositionPlayScreen> {
       setState(() => _selected = null);
       _userMove(from, sq);
     } else {
-      setState(() => _selected = mine ? sq : null);
+      setState(() => _selected = mine && sq != from ? sq : null);
     }
   }
 

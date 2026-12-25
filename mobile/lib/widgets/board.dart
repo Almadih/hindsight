@@ -1,3 +1,4 @@
+import 'package:dartchess/dartchess.dart' as dc;
 import 'package:material_ui/material_ui.dart' hide Badge;
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -95,6 +96,24 @@ class _ChessBoardState extends State<ChessBoard> {
   // Only the side to move can be dragged.
   bool _turnOf(int sq) => _pieces[sq]![0] == widget.fen.split(' ')[1];
 
+  (int?, String)? _destKey;
+  Map<int, bool> _dests = const {};
+
+  /// Legal destinations of the piece on [from] (true = capture), cached so drag frames don't recompute them.
+  Map<int, bool> _destsOf(int? from) {
+    if (_destKey == (from, widget.fen)) return _dests;
+    _destKey = (from, widget.fen);
+    final pos = from == null ? null : positionOf(widget.fen);
+    if (pos == null) return _dests = const {};
+    final all = dc.makeLegalMoves(pos)[dc.Square(from!)] ?? const <dc.Square>{};
+    return _dests = {
+      // Castling is also listed as king-takes-own-rook: mark only the g/c square.
+      for (final to in all)
+        if (pos.board.sideAt(to) != pos.turn)
+          to.value: _pieces.containsKey(to.value) || (_pieces[from]![1] == 'P' && to.value % 8 != from % 8),
+    };
+  }
+
   Offset _pos(int sq, double s) {
     final f = sq % 8, r = sq ~/ 8;
     return Offset((widget.flipped ? 7 - f : f) * s, (widget.flipped ? r : 7 - r) * s);
@@ -105,6 +124,7 @@ class _ChessBoardState extends State<ChessBoard> {
     final p = _pieces[sq];
     final hints = [
       if (widget.selected == name) 'selected',
+      if (_dests.containsKey(sq)) 'possible move',
       if (lm != null && (name == lm.substring(0, 2) || name == lm.substring(2, 4))) 'last move',
     ];
     final o = _pos(sq, s);
@@ -145,6 +165,7 @@ class _ChessBoardState extends State<ChessBoard> {
 
     final noAnim = MediaQuery.disableAnimationsOf(context);
     final dragging = _dragFrom;
+    final dests = _destsOf(widget.onMove == null ? null : dragging ?? (widget.selected == null ? null : _sq(widget.selected!)));
     final fxColor = widget.badge != null && const {Badge.brilliant, Badge.great, Badge.blunder, Badge.miss}.contains(widget.badge)
         ? badgeMeta[widget.badge]!.color
         : null;
@@ -188,7 +209,7 @@ class _ChessBoardState extends State<ChessBoard> {
           ExcludeSemantics(child: Stack(clipBehavior: Clip.none, children: [
           CustomPaint(
             size: Size.square(widget.size),
-            painter: _SquaresPainter(widget.flipped, lm, widget.selected, widget.dimmed),
+            painter: _SquaresPainter(widget.flipped, lm, widget.selected, widget.dimmed, dests),
           ),
           for (final e in _ids.entries)
             AnimatedPositioned(
@@ -245,9 +266,10 @@ class _ChessBoardState extends State<ChessBoard> {
 }
 
 class _SquaresPainter extends CustomPainter {
-  _SquaresPainter(this.flipped, this.lastMove, this.selected, this.dimmed);
+  _SquaresPainter(this.flipped, this.lastMove, this.selected, this.dimmed, this.dests);
   final bool flipped, dimmed;
   final String? lastMove, selected;
+  final Map<int, bool> dests;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -265,6 +287,16 @@ class _SquaresPainter extends CustomPainter {
           Rect.fromLTWH(x * s, y * s, s, s),
           Paint()..color = sq == sel ? kSelect : hl.contains(sq) ? kLastMove : lightSq ? (dimmed ? kBoardLightDim : kBoardLight) : (dimmed ? kBoardDarkDim : kBoardDark),
         );
+        final capture = dests[sq];
+        if (capture != null) {
+          final mark = Paint()..color = kInk.withValues(alpha: 0.3);
+          if (capture) {
+            mark
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = s * 0.085;
+          }
+          canvas.drawCircle(Offset((x + .5) * s, (y + .5) * s), capture ? s * (0.94 - 0.085) / 2 : s * 0.15, mark);
+        }
         final ink = lightSq ? (dimmed ? kBoardDarkDim : kBoardDark) : (dimmed ? kBoardLightDim : kBoardLight);
         if (x == 0) _text(canvas, '${r + 1}', Offset(x * s + 3, y * s + 2), s * 0.22, ink);
         if (y == 7) {
@@ -285,7 +317,7 @@ class _SquaresPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SquaresPainter o) => o.flipped != flipped || o.lastMove != lastMove || o.selected != selected || o.dimmed != dimmed;
+  bool shouldRepaint(_SquaresPainter o) => o.flipped != flipped || o.lastMove != lastMove || o.selected != selected || o.dimmed != dimmed || o.dests != dests;
 }
 
 class _ArrowPainter extends CustomPainter {

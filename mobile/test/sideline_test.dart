@@ -151,4 +151,31 @@ void main() {
       },
     );
   });
+
+  testWidgets('retry shows every legal move, not the best one, and a second tap hides them', (tester) async {
+    final err = report.moves.firstWhere(canRetry);
+    final pos = positionOf(err.ply > 1 ? report.moves[err.ply - 2].fen : standardFen)!;
+    final from = dc.Square.fromName(err.uci.substring(0, 2));
+    Set<String> moves() => {
+      for (final s in tester.widgetList<Semantics>(find.byType(Semantics)))
+        if (s.properties.hint?.contains('possible move') ?? false) s.properties.label!.substring(0, 2),
+    };
+    await withReview(
+      tester,
+      initialPly: err.ply,
+      sidelineEval: (fen) => Completer<PositionEval>().future,
+      body: () async {
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+        final piece = find.bySemanticsLabel(RegExp('^${from.name},'));
+        await tester.tap(piece, warnIfMissed: false);
+        await tester.pump();
+        expect(moves(), {for (final to in dc.makeLegalMoves(pos, includeAlternateCastlingMoves: false)[from]!) to.name});
+        expect(find.bySemanticsLabel(RegExp('Best move arrow')), findsNothing);
+        await tester.tap(piece, warnIfMissed: false);
+        await tester.pump();
+        expect(moves(), isEmpty);
+      },
+    );
+  });
 }

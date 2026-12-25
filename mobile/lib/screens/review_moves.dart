@@ -307,7 +307,7 @@ class _ReviewMovesScreenState extends State<ReviewMovesScreen> {
       setState(() => _selected = null);
       _mode == _Mode.retry ? _tryMove(from, sq) : _playOnBoard(from, sq);
     } else {
-      setState(() => _selected = mine ? sq : null);
+      setState(() => _selected = mine && sq != from ? sq : null);
     }
   }
 
