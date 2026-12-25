@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -152,11 +153,81 @@ void main() {
     expect(t.widget<PositionPlayScreen>(find.byType(PositionPlayScreen)).fen, '4k3/8/8/8/8/8/8/4K3 w - - 0 1');
   });
 
-  testWidgets('no overflow on small, landscape or keyboard-covered screens', (t) async {
-    for (final size in const [Size(320, 568), Size(640, 320)]) {
+  testWidgets('Paste replaces the text and updates the board; empty clipboard changes nothing', (t) async {
+    const pasted = '4k3/8/8/8/8/8/8/4K2R w K - 0 1';
+    String? clip = pasted;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.getData') {
+          return clip == null ? null : {'text': clip};
+        }
+        return null;
+      },
+    );
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ));
+
+    await open(t);
+    expect(field(t), start);
+    await t.tap(find.byTooltip('Paste FEN'));
+    await t.pump();
+    expect(field(t), pasted);
+    expect(board(t), pasted);
+
+    clip = '';
+    await t.tap(find.byTooltip('Paste FEN'));
+    await t.pump();
+    expect(field(t), pasted);
+    expect(board(t), pasted);
+
+    clip = null;
+    await t.tap(find.byTooltip('Paste FEN'));
+    await t.pump();
+    expect(field(t), pasted);
+    expect(board(t), pasted);
+  });
+
+  testWidgets('tapping the FEN field selects everything on focus', (t) async {
+    await open(t);
+    await t.tap(find.byType(TextField));
+    await t.pump();
+    final ctrl = t.widget<TextField>(find.byType(TextField)).controller!;
+    expect(ctrl.selection, const TextSelection(baseOffset: 0, extentOffset: start.length));
+    await t.tapAt(t.getTopLeft(find.byType(TextField)) + const Offset(16, 20));
+    await t.pump();
+    expect(ctrl.selection.isCollapsed, true);
+  });
+
+  testWidgets('Flip board button is in the AppBar', (t) async {
+    await open(t);
+    expect(t.widget<ChessBoard>(find.byType(ChessBoard)).flipped, false);
+    await t.tap(find.descendant(of: find.byType(AppBar), matching: find.byTooltip('Flip board')));
+    await t.pump();
+    expect(t.widget<ChessBoard>(find.byType(ChessBoard)).flipped, true);
+  });
+
+  testWidgets('Analyze is on screen without scrolling at 412x915', (t) async {
+    await open(t, size: const Size(412, 915));
+    final rect = t.getRect(find.byType(GreenButton));
+    expect(rect.bottom, lessThanOrEqualTo(915));
+    expect(rect.top, greaterThanOrEqualTo(0));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('no overflow on small, landscape, large text or keyboard-covered screens', (t) async {
+    for (final size in const [Size(320, 568), Size(640, 360)]) {
       await open(t, size: size);
       expect(t.takeException(), isNull);
     }
+    t.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(t, size: const Size(320, 568));
+    expect(t.takeException(), isNull);
+    await open(t, size: const Size(640, 360));
+    expect(t.takeException(), isNull);
     t.view.viewInsets = const FakeViewPadding(bottom: 200);
     await t.pump();
     expect(t.takeException(), isNull);
