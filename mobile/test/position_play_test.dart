@@ -146,6 +146,19 @@ void main() {
     sem.dispose();
   });
 
+  testWidgets('a second tap on the selected piece deselects it', (tester) async {
+    final sem = tester.ensureSemantics();
+    await open(tester, promoFen, (fen) async => line(fen, 'a7a8q'));
+    final hint = find.byWidgetPredicate((w) => w is Semantics && (w.properties.hint?.contains('possible move') ?? false));
+    await tester.tap(square('a7'), warnIfMissed: false);
+    await tester.pump();
+    expect(hint, findsWidgets);
+    await tester.tap(square('a7'), warnIfMissed: false);
+    await tester.pump();
+    expect(hint, findsNothing);
+    sem.dispose();
+  });
+
   testWidgets('Play best uses the engine promotion piece without asking', (tester) async {
     final sem = tester.ensureSemantics();
     await open(tester, promoFen, (fen) async => line(fen, fen == promoFen ? 'a7a8n' : 'h8g7'));
