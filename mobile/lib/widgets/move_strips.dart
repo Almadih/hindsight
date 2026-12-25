@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart' hide Badge;
 import '../models.dart';
 import '../review_logic.dart';
 import '../theme.dart';
+import 'badge_icon.dart';
+
+const _stripKeyBadges = {Badge.brilliant, Badge.great, Badge.blunder};
 
 /// Move numbers for a line starting at [fen]: "19... Rxg2+ 20. Kxg2 Ne5".
 List<String> _numbered(String fen, List<String> sans) {
@@ -53,7 +56,7 @@ class GameMoveStrip extends StatelessWidget {
             padding: const EdgeInsets.only(left: 14, right: 6),
             child: Text(
               m.color == Side.white ? '$n.' : '$n...',
-              style: const TextStyle(fontSize: 20, color: kMuted),
+              style: const TextStyle(fontSize: 14, color: kMuted),
             ),
           ),
         );
@@ -61,6 +64,19 @@ class GameMoveStrip extends StatelessWidget {
       final num = m.color == Side.white ? '$n.' : '$n…';
       if (m.color == Side.black) n++;
       final cur = i + 1 == ply;
+      final isKey = _stripKeyBadges.contains(m.badge);
+      final text = Text(
+        m.san,
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w800,
+          color: isKey
+              ? badgeMeta[m.badge]!.color
+              : cur
+              ? Colors.white
+              : kMuted,
+        ),
+      );
       items.add(
         Semantics(
           button: true,
@@ -82,14 +98,16 @@ class GameMoveStrip extends StatelessWidget {
                       ),
                     )
                   : null,
-              child: Text(
-                m.san,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: cur ? Colors.white : kMuted,
-                ),
-              ),
+              child: isKey
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        text,
+                        const SizedBox(width: 3),
+                        BadgeIcon(m.badge, size: 14),
+                      ],
+                    )
+                  : text,
             ),
           ),
         ),
@@ -174,7 +192,7 @@ class LineMoveStrip extends StatelessWidget {
                         child: Text(
                           labels[i],
                           style: TextStyle(
-                            fontSize: 20,
+                            fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: i < index ? Colors.white : kMuted,
                           ),

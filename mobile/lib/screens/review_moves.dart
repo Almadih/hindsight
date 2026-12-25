@@ -549,7 +549,7 @@ class _ReviewMovesScreenState extends State<ReviewMovesScreen> {
               moments: _moments.moments,
               onJump: _go,
               onSummary: () => Navigator.of(context).pop(),
-              onStep: () => _go(_ply + 1),
+              onStep: () => _go(_ply),
             )
           : LayoutBuilder(
               builder: (_, c) {
