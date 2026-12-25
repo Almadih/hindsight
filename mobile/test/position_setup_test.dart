@@ -1,3 +1,4 @@
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,7 +69,10 @@ void main() {
   String field(WidgetTester t) => t.widget<TextField>(find.byType(TextField)).controller!.text;
   String board(WidgetTester t) => t.widget<ChessBoard>(find.byType(ChessBoard)).fen;
   bool canAnalyze(WidgetTester t) => t.widget<GreenButton>(find.byType(GreenButton)).onPressed != null;
-  FilterChip chip(WidgetTester t, String label) => t.widget<FilterChip>(find.widgetWithText(FilterChip, label));
+  // Chips read "O-O" on screen and "White O-O" to screen readers.
+  Finder castle(String label) =>
+      find.ancestor(of: find.byWidgetPredicate((w) => w is Text && w.semanticsLabel == label), matching: find.byType(FilterChip));
+  FilterChip chip(WidgetTester t, String label) => t.widget<FilterChip>(castle(label));
 
   Future<void> enter(WidgetTester t, String fen) async {
     await t.enterText(find.byType(TextField), fen);
@@ -129,16 +133,18 @@ void main() {
     expect(chip(t, 'White O-O').selected, true);
     await pick(t, 'Eraser');
     await tapSquare(t, 'h1');
-    expect(chip(t, 'White O-O').onSelected, isNull);
-    expect(chip(t, 'White O-O').selected, false);
+    expect(castle('White O-O'), findsNothing);
     expect(chip(t, 'White O-O-O').selected, true);
     await pick(t, 'White rook');
     await tapSquare(t, 'h1'); // the right stays off until asked for
-    expect(chip(t, 'White O-O').onSelected, isNotNull);
     expect(chip(t, 'White O-O').selected, false);
-    await t.tap(find.text('White O-O'));
+    await t.tap(castle('White O-O'));
     await t.pump();
     expect(field(t), start);
+    await t.tap(find.text('Clear'));
+    await t.pump();
+    expect(find.text('Castling'), findsNothing);
+    expect(find.byType(FilterChip), findsNothing);
     h.dispose();
   });
 
@@ -172,19 +178,19 @@ void main() {
 
     await open(t);
     expect(field(t), start);
-    await t.tap(find.byTooltip('Paste FEN'));
+    await t.tap(find.text('Paste FEN'));
     await t.pump();
     expect(field(t), pasted);
     expect(board(t), pasted);
 
     clip = '';
-    await t.tap(find.byTooltip('Paste FEN'));
+    await t.tap(find.text('Paste FEN'));
     await t.pump();
     expect(field(t), pasted);
     expect(board(t), pasted);
 
     clip = null;
-    await t.tap(find.byTooltip('Paste FEN'));
+    await t.tap(find.text('Paste FEN'));
     await t.pump();
     expect(field(t), pasted);
     expect(board(t), pasted);
@@ -209,28 +215,72 @@ void main() {
     expect(t.widget<ChessBoard>(find.byType(ChessBoard)).flipped, true);
   });
 
-  testWidgets('Analyze is on screen without scrolling at 412x915', (t) async {
-    await open(t, size: const Size(412, 915));
-    final rect = t.getRect(find.byType(GreenButton));
-    expect(rect.bottom, lessThanOrEqualTo(915));
-    expect(rect.top, greaterThanOrEqualTo(0));
-    expect(t.takeException(), isNull);
+  testWidgets('trays sit around the board and swap on flip', (t) async {
+    final h = t.ensureSemantics();
+    await open(t, size: const Size(376, 830));
+    double y(String label) => t.getCenter(find.bySemanticsLabel(label)).dy;
+    final board = t.getRect(find.byType(ChessBoard));
+    expect(y('Black king'), lessThan(board.top));
+    expect(y('White king'), greaterThan(board.bottom));
+    await t.tap(find.byTooltip('Flip board'));
+    await t.pump();
+    expect(y('White king'), lessThan(board.top));
+    expect(y('Black king'), greaterThan(board.bottom));
+    h.dispose();
   });
 
-  testWidgets('no overflow on small, landscape, large text or keyboard-covered screens', (t) async {
-    for (final size in const [Size(320, 568), Size(640, 360)]) {
-      await open(t, size: size);
-      expect(t.takeException(), isNull);
+  testWidgets('tools, side to move and Analyze are visible without scrolling at 376x830', (t) async {
+    t.view.padding = const FakeViewPadding(top: 36, bottom: 24);
+    await open(t, size: const Size(376, 830));
+    for (final fen in [start, 'junk']) {
+      await enter(t, fen);
+      final button = t.getRect(find.byType(GreenButton));
+      expect(button.bottom, lessThanOrEqualTo(830 - 24));
+      expect(t.getRect(find.byType(SegmentedButton<Side>)).bottom, lessThan(button.top - 8));
     }
-    t.platformDispatcher.textScaleFactorTestValue = 2.0;
+  });
+
+  testWidgets('no overflow at any size, text scale or keyboard, with or without an error', (t) async {
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
-    await open(t, size: const Size(320, 568));
-    expect(t.takeException(), isNull);
-    await open(t, size: const Size(640, 360));
-    expect(t.takeException(), isNull);
-    t.view.viewInsets = const FakeViewPadding(bottom: 200);
-    await t.pump();
-    expect(t.takeException(), isNull);
+    const sizes = [Size(320, 568), Size(376, 830), Size(412, 915), Size(640, 360), Size(800, 1280), Size(1280, 800)];
+    for (final scale in const [1.0, 2.0]) {
+      t.platformDispatcher.textScaleFactorTestValue = scale;
+      for (final size in sizes) {
+        for (final fen in [start, '8/8/8/8/8/8/8/4K3']) {
+          await t.pumpWidget(const SizedBox());
+          await open(t, size: size);
+          await enter(t, fen);
+          expect(t.takeException(), isNull, reason: '$size x$scale $fen');
+          t.view.viewInsets = const FakeViewPadding(bottom: 200);
+          await t.pump();
+          expect(t.takeException(), isNull, reason: '$size x$scale $fen keyboard');
+          t.view.resetViewInsets();
+        }
+      }
+    }
+  });
+
+  testWidgets('the focused FEN field stays above the keyboard', (t) async {
+    for (final size in const [Size(320, 568), Size(376, 830), Size(640, 360)]) {
+      await t.pumpWidget(const SizedBox());
+      await open(t, size: size);
+      await t.ensureVisible(find.byType(TextField));
+      await t.pumpAndSettle();
+      await t.tap(find.byType(TextField));
+      await t.pump();
+      t.view.viewInsets = const FakeViewPadding(bottom: 200);
+      await t.pumpAndSettle();
+      await enter(t, '4k3/8/8/8/8/8/8/4K3'); // castling disappears above the field
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, true, reason: '$size');
+      final field = t.getRect(find.byType(TextField));
+      expect(field.top, greaterThanOrEqualTo(t.getRect(find.byType(AppBar)).bottom), reason: '$size');
+      // Portrait keeps Analyze pinned above the keyboard, so the field must clear it too.
+      final portrait = size.height > size.width;
+      expect(field.bottom, lessThanOrEqualTo(portrait ? t.getRect(find.byType(GreenButton)).top : size.height - 200),
+          reason: '$size');
+      t.view.resetViewInsets();
+    }
   });
 
   testWidgets('home button opens the screen', (t) async {
