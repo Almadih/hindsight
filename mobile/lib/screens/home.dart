@@ -13,6 +13,7 @@ import '../widgets/green_button.dart';
 import 'analyzing.dart';
 import 'how_it_works.dart';
 import 'player.dart';
+import 'position_setup.dart';
 
 const _faq = [
   ['Is it really free?', 'Yes, with no account. You get up to 60 new reviews a day, and opening a game someone already reviewed doesn’t count.'],
@@ -296,8 +297,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               const SizedBox(height: 16),
               GreenButton(_isLink ? 'Review game' : 'Find games', onPressed: _loading ? null : _submit),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Wrap(alignment: WrapAlignment.center, children: [
                 TextButton(onPressed: _paste, child: const Text('Paste PGN')),
+                TextButton(onPressed: () => _push(const PositionSetupScreen()), child: const Text('Analyze position')),
                 if (!_isLink && _games != null)
                   TextButton(
                     onPressed: () => _push(PlayerScreen(platform: _shownPlatform, username: _shownFor)),
