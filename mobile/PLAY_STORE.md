@@ -68,10 +68,14 @@ Hindsight is open source under the GPLv3. It is an independent project, not affi
 | Feature graphic (1024 x 500) | `promo/store/out/feature.png` (local, not in git) |
 | Phone screenshots, in order | `promo/store/out/01.png` to `07.png` (local, not in git) |
 
-**Release notes for 1.1.4** (max 500)
+**Release notes for 1.2.0** (max 500)
 
 ```text
-First release on Google Play. Review your chess games move by move: ratings for every move, accuracy, coach notes and a chance to retry your mistakes.
+• New: Analyze position. Set up a board or paste a FEN, play from it, and see a verdict for each move, the best move and the evaluation.
+• Your last 100 analyzed positions are saved on your device.
+• Touch a piece on the board to see its legal moves.
+• Tap a move count in the summary to jump to those moves.
+• Fixed links to the original game for Chess.com.
 ```
 
 ## Data safety
