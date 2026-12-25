@@ -9,7 +9,7 @@ export const metadata = pageMeta(PATH, TITLE, DESCRIPTION);
 
 export default function PrivacyPolicy() {
   return (
-    <ArticleShell type="WebPage" path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-23" updated="December 23, 2026">
+    <ArticleShell type="WebPage" path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-25" updated="December 25, 2026">
       <section className={SECTION}>
         <h2 className={H2}>Overview</h2>
         <p className={P}>
@@ -36,7 +36,7 @@ export default function PrivacyPolicy() {
           the timestamp so we can review it, remove content that breaks our terms and improve coach quality.
         </p>
         <p className={P}>
-          <strong>On-device preferences:</strong> Recent usernames you look up (up to 5), your last chosen platform, engine depth, sound setting, blocked players and whether you accepted the terms are stored
+          <strong>On-device preferences:</strong> Recent usernames you look up (up to 5), your last chosen platform, engine depth, sound setting, blocked players, whether you accepted the terms, and the last 100 positions you analyze (mobile app only) are stored
           locally on your device (<code className="text-fg">localStorage</code> on the web, <code className="text-fg">SharedPreferences</code> on Android) and
           are never synced to an account.
         </p>

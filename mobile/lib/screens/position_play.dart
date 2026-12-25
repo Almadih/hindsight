@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart' hide Badge;
 
 import '../engine.dart' show analyzePositions;
 import '../models.dart';
+import '../position_history.dart';
 import '../review_logic.dart';
 import '../theme.dart';
 import '../widgets/board.dart';
@@ -20,8 +21,10 @@ const _roles = {dc.Role.queen: 'Queen', dc.Role.rook: 'Rook', dc.Role.bishop: 'B
 
 /// "Analyze position": play both sides from [fen] with the engine judging each move.
 class PositionPlayScreen extends StatefulWidget {
-  const PositionPlayScreen({super.key, required this.fen, this.eval});
+  const PositionPlayScreen({super.key, required this.fen, this.initialMoves = const [], this.eval});
   final String fen;
+  /// Optional UCI moves to resume from; opens on the last move of the line.
+  final List<String> initialMoves;
   /// Replaces the engine in tests.
   final Future<PositionEval> Function(String fen)? eval;
 
@@ -31,9 +34,12 @@ class PositionPlayScreen extends StatefulWidget {
 
 class _PositionPlayScreenState extends State<PositionPlayScreen> {
   // The line played so far; _fens[0] is the starting position and _idx the one on the board.
-  late var _fens = [widget.fen];
-  var _sans = <String>[], _ucis = <String>[];
-  int _idx = 0;
+  late List<String> _fens;
+  late List<String> _sans;
+  late List<String> _ucis;
+  late int _idx;
+  // Previous moves saved by this screen session, so branching replaces its own entry.
+  List<String>? _savedMoves;
   late bool _flipped = widget.fen.split(' ')[1] == 'b';
   bool _showBest = true;
   String? _selected;
@@ -49,6 +55,34 @@ class _PositionPlayScreenState extends State<PositionPlayScreen> {
   @override
   void initState() {
     super.initState();
+    _fens = [widget.fen];
+    _sans = <String>[];
+    _ucis = <String>[];
+    var pos = positionOf(widget.fen);
+    if (pos != null) {
+      for (final uci in widget.initialMoves) {
+        final dc.Move? parsed;
+        try {
+          parsed = dc.Move.parse(uci);
+        } catch (_) {
+          break;
+        }
+        if (parsed is! dc.NormalMove) break;
+        final norm = pos!.normalizeMove(parsed);
+        final res = playUci(pos, norm.uci);
+        if (res == null) break;
+        _fens.add(res.$1.fen);
+        _sans.add(res.$2);
+        _ucis.add(standardUci(pos, norm));
+        pos = res.$1;
+      }
+    }
+    _idx = _sans.length;
+    _savedMoves = savePosition(
+      widget.fen,
+      _ucis,
+      replaces: widget.initialMoves.isNotEmpty ? List.unmodifiable(_ucis) : null,
+    );
     _sync();
   }
 
@@ -117,6 +151,7 @@ class _PositionPlayScreenState extends State<PositionPlayScreen> {
       _selected = null;
       _sync();
     });
+    _savedMoves = savePosition(widget.fen, _ucis, replaces: _savedMoves);
     playMoveSound(move.san);
   }
 

@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:dartchess/dartchess.dart' as dc;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hindsight/models.dart';
+import 'package:hindsight/prefs.dart';
 import 'package:hindsight/review_logic.dart';
 import 'package:hindsight/screens/position_play.dart';
 import 'package:hindsight/theme.dart';
 import 'package:hindsight/widgets/board.dart';
 import 'package:hindsight/widgets/sfx.dart';
 import 'package:material_ui/material_ui.dart' hide Badge;
+import 'package:shared_preferences/shared_preferences.dart';
 
 const promoFen = '7k/P7/8/8/8/8/8/K7 w - - 0 1';
 const mateInOne = '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1';
@@ -65,6 +67,14 @@ Future<void> back(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await initPrefs();
+  });
+
+  setUp(() async {
+    await prefs.clear();
+  });
   test('playSquares: standard castling UCI, promotion role, illegal moves', () {
     final castle = positionOf('4k3/8/8/8/8/8/8/4K2R w K - 0 1')!;
     expect(playSquares(castle, 'e1', 'g1')!.san, 'O-O');

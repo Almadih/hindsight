@@ -9,6 +9,7 @@ import '../position_setup.dart';
 import '../theme.dart';
 import '../widgets/board.dart';
 import '../widgets/green_button.dart';
+import 'position_history.dart';
 import 'position_play.dart';
 
 const _emptyBoard = '8/8/8/8/8/8/8/8 w - - 0 1';
@@ -331,6 +332,11 @@ class _PositionSetupScreenState extends State<PositionSetupScreen> {
       appBar: AppBar(
         title: const Text('Analyze position'),
         actions: [
+          IconButton(
+            tooltip: 'History',
+            onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PositionHistoryScreen())),
+            icon: const Icon(Icons.history),
+          ),
           IconButton(
             tooltip: 'Flip board',
             onPressed: () => setState(() => _flipped = !_flipped),
