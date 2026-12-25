@@ -21,6 +21,8 @@ class CoachBubble extends StatelessWidget {
     const ink = kInk;
     // Single scroll container so header + text scroll together when height is tight (e.g. large text scale).
     final body = SingleChildScrollView(
+      // A new note gets a new scroll position, so it opens at the top.
+      key: ValueKey((title, text)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         if (badge != null)
           Padding(
