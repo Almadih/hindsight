@@ -1,0 +1,236 @@
+import 'dart:async';
+
+import 'package:dartchess/dartchess.dart' as dc;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hindsight/models.dart';
+import 'package:hindsight/review_logic.dart';
+import 'package:hindsight/screens/position_play.dart';
+import 'package:hindsight/theme.dart';
+import 'package:hindsight/widgets/board.dart';
+import 'package:hindsight/widgets/sfx.dart';
+import 'package:material_ui/material_ui.dart' hide Badge;
+
+const promoFen = '7k/P7/8/8/8/8/8/K7 w - - 0 1';
+const mateInOne = '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1';
+const mated = 'R5k1/5ppp/8/8/8/8/8/6K1 b - - 1 1';
+const stalemate = '7k/5Q2/6K1/8/8/8/8/8 b - - 0 1';
+
+String after(String fen, String uci) => positionOf(fen)!.play(dc.NormalMove.fromUci(uci)).fen;
+
+PositionEval line(String fen, String uci, [int cp = 0]) => PositionEval(fen, [EngineLine(uci: uci, cp: cp, pv: [uci])]);
+
+/// Answers e2e4 (+0.3) at the start; elsewhere the first legal pawn or king move at +0.6 for the side to move.
+Future<PositionEval> fakeEval(String fen) async {
+  if (fen == standardFen) return line(fen, 'e2e4', 30);
+  final pos = positionOf(fen)!;
+  final e = pos.legalMoves.entries.firstWhere((e) => e.value.isNotEmpty);
+  return line(fen, '${e.key.name}${e.value.first!.name}', 60);
+}
+
+final arrow = find.bySemanticsLabel(RegExp('Best move arrow'));
+Finder arrowOf(String from, String to) => find.bySemanticsLabel(RegExp('Best move arrow from $from to $to'));
+Finder square(String sq, [String piece = '']) => find.bySemanticsLabel(RegExp('^$sq, $piece'));
+bool playBestOn(WidgetTester tester) =>
+    tester.widget<InkWell>(find.ancestor(of: find.text('Play best'), matching: find.byType(InkWell))).onTap != null;
+
+Future<void> open(
+  WidgetTester tester,
+  String fen,
+  Future<PositionEval> Function(String fen) eval, {
+  Size size = const Size(540, 1200),
+}) async {
+  sfxEnabled = false;
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(MaterialApp(theme: appTheme(), home: PositionPlayScreen(fen: fen, eval: eval)));
+  await tester.pumpAndSettle();
+}
+
+Future<void> tapMove(WidgetTester tester, String from, String to) async {
+  await tester.tap(square(from), warnIfMissed: false);
+  await tester.pump();
+  await tester.tap(square(to), warnIfMissed: false);
+  await tester.pumpAndSettle();
+}
+
+Future<void> tapText(WidgetTester tester, String text) async {
+  await tester.tap(find.text(text));
+  await tester.pumpAndSettle();
+}
+
+Future<void> back(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Previous move'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  test('playSquares: standard castling UCI, promotion role, illegal moves', () {
+    final castle = positionOf('4k3/8/8/8/8/8/8/4K2R w K - 0 1')!;
+    expect(playSquares(castle, 'e1', 'g1')!.san, 'O-O');
+    expect(playSquares(castle, 'e1', 'h1')!.uci, 'e1g1');
+    final promo = positionOf(promoFen)!;
+    expect(playSquares(promo, 'a7', 'a8')!.uci, 'a7a8q');
+    expect(playSquares(promo, 'a7', 'a8', promotion: dc.Role.knight)!.san, 'a8=N');
+    expect(playSquares(promo, 'a7', 'b8'), isNull);
+  });
+
+  testWidgets('verdict, "Best was", and an arrow for the current position that hides', (tester) async {
+    final sem = tester.ensureSemantics();
+    await open(tester, standardFen, fakeEval);
+    expect(find.textContaining('White to move'), findsOneWidget);
+    expect(arrowOf('e2', 'e4'), findsOneWidget);
+
+    await tapMove(tester, 'a2', 'a3');
+    expect(find.textContaining('a3 is'), findsOneWidget);
+    expect(find.textContaining('Best was e4'), findsOneWidget);
+    expect(arrowOf('e2', 'e4'), findsNothing);
+    expect(arrow, findsOneWidget); // Black's best now
+
+    await tapText(tester, 'Hide arrow');
+    expect(arrow, findsNothing);
+    expect(find.textContaining('Best was e4'), findsOneWidget);
+    await tapText(tester, 'Show arrow');
+    expect(arrow, findsOneWidget);
+    sem.dispose();
+  });
+
+  testWidgets('Play best, stepping back, stepping forward and branching', (tester) async {
+    final sem = tester.ensureSemantics();
+    await open(tester, standardFen, fakeEval);
+    await tapText(tester, 'Play best');
+    expect(find.textContaining('e4 is best'), findsOneWidget);
+    await tapText(tester, 'Play best');
+    await back(tester);
+    await back(tester);
+    expect(find.textContaining('White to move'), findsOneWidget);
+
+    await tapMove(tester, 'e2', 'e4'); // same move: the line is kept
+    expect(tester.widget<IconButton>(find.ancestor(of: find.byIcon(Icons.chevron_right), matching: find.byType(IconButton))).onPressed, isNotNull);
+
+    await back(tester);
+    await tapMove(tester, 'd2', 'd4');
+    expect(find.textContaining('d4 is'), findsOneWidget);
+    expect(tester.widget<IconButton>(find.ancestor(of: find.byIcon(Icons.chevron_right), matching: find.byType(IconButton))).onPressed, isNull);
+    sem.dispose();
+  });
+
+  testWidgets('underpromotion, a dismissed picker, and an illegal pawn drop', (tester) async {
+    final sem = tester.ensureSemantics();
+    await open(tester, promoFen, (fen) async => line(fen, fen == promoFen ? 'a7a8q' : 'h8g7'));
+    await tapMove(tester, 'a7', 'b8');
+    expect(find.text('Promote to'), findsNothing);
+
+    await tapMove(tester, 'a7', 'a8');
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(square('a7', 'white pawn'), findsOneWidget);
+
+    await tapMove(tester, 'a7', 'a8');
+    await tapText(tester, 'Knight');
+    expect(square('a8', 'white knight'), findsOneWidget);
+    sem.dispose();
+  });
+
+  testWidgets('Play best uses the engine promotion piece without asking', (tester) async {
+    final sem = tester.ensureSemantics();
+    await open(tester, promoFen, (fen) async => line(fen, fen == promoFen ? 'a7a8n' : 'h8g7'));
+    await tapText(tester, 'Play best');
+    expect(find.text('Promote to'), findsNothing);
+    expect(square('a8', 'white knight'), findsOneWidget);
+    sem.dispose();
+  });
+
+  testWidgets('finished positions: no arrow, no Play best, clear text', (tester) async {
+    final sem = tester.ensureSemantics();
+    for (final (fen, text) in [
+      (mated, 'Checkmate. White wins.'),
+      (stalemate, 'Stalemate'),
+      ('7k/8/8/8/8/8/8/KN6 w - - 0 1', 'insufficient material'),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      // Even an engine that returns a line (as the real one does for insufficient material) is ignored.
+      await open(tester, fen, (fen) async => line(fen, 'b1c3'));
+      expect(find.textContaining(text), findsOneWidget);
+      expect(arrow, findsNothing);
+      expect(playBestOn(tester), isFalse);
+    }
+
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, mateInOne, (fen) async => line(fen, 'a1a8'));
+    await tapMove(tester, 'a1', 'a8');
+    expect(find.textContaining('Checkmate. White wins.'), findsOneWidget);
+    expect(find.text('Ra8# is best'), findsOneWidget);
+    expect(arrow, findsNothing);
+    expect(playBestOn(tester), isFalse);
+    sem.dispose();
+  });
+
+  testWidgets('engine failure and empty lines say so, and returning retries', (tester) async {
+    var calls = 0;
+    await open(tester, standardFen, (fen) async {
+      if (++calls == 1) throw StateError('boom');
+      return PositionEval(fen, const []);
+    });
+    expect(find.textContaining('Engine unavailable'), findsOneWidget);
+    expect(playBestOn(tester), isFalse);
+    await tapMove(tester, 'e2', 'e4');
+    expect(find.text('e4: engine unavailable'), findsOneWidget);
+    final before = calls;
+    await back(tester);
+    expect(calls, greaterThan(before));
+  });
+
+  testWidgets('a dropped search is not a failure, is retried, and late results after dispose are ignored', (tester) async {
+    final sem = tester.ensureSemantics();
+    final asked = <(String, Completer<PositionEval>)>[];
+    await open(tester, standardFen, (fen) {
+      final c = Completer<PositionEval>();
+      asked.add((fen, c));
+      return c.future;
+    });
+    await tapMove(tester, 'e2', 'e4');
+    expect(find.text('e4: Thinking…'), findsOneWidget);
+    await tapMove(tester, 'e7', 'e5'); // the start position is now dropped
+    asked.first.$2.completeError(StateError('analysis cancelled'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('unavailable'), findsNothing);
+    await back(tester);
+    await back(tester);
+    expect(asked.where((a) => a.$1 == standardFen), hasLength(2));
+    asked.lastWhere((a) => a.$1 == standardFen).$2.complete(line(standardFen, 'e2e4'));
+    await tester.pumpAndSettle();
+    expect(arrowOf('e2', 'e4'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    for (final (fen, c) in asked) {
+      if (!c.isCompleted) c.complete(line(fen, 'a2a3'));
+    }
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    sem.dispose();
+  });
+
+  testWidgets('no overflow and a steady board on small, wide and tablet screens', (tester) async {
+    final sem = tester.ensureSemantics();
+    for (final size in const [Size(320, 568), Size(568, 320), Size(412, 915), Size(800, 1280), Size(1280, 800)]) {
+      await tester.pumpWidget(const SizedBox());
+      final pending = Completer<PositionEval>();
+      final first = after(standardFen, 'a2a3');
+      await open(tester, standardFen, (fen) => fen == first ? pending.future : fakeEval(fen), size: size);
+      await tapMove(tester, 'a2', 'a3');
+      final board = tester.getRect(find.byType(ChessBoard));
+      pending.complete(line(first, 'e7e5', 90));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Best was e4'), findsOneWidget);
+      expect(tester.getRect(find.byType(ChessBoard)), board, reason: '$size');
+      expect(tester.takeException(), isNull, reason: '$size');
+    }
+    sem.dispose();
+  });
+
+  testWidgets('Black to move puts Black at the bottom', (tester) async {
+    await open(tester, after(standardFen, 'e2e4'), fakeEval);
+    expect(tester.widget<ChessBoard>(find.byType(ChessBoard)).flipped, isTrue);
+  });
+}

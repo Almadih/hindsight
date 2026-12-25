@@ -132,13 +132,10 @@ class _ReviewMovesScreenState extends State<ReviewMovesScreen> {
     if (!inSide && _mode != _Mode.game) return;
     final pos = positionOf(_boardFen);
     if (pos == null) return;
-    final f = dc.Square.fromName(from), t = dc.Square.fromName(to);
-    final promo = pos.board.roleAt(f) == dc.Role.pawn && (to.endsWith('8') || to.endsWith('1'));
     // shortcut: always queen, add a picker if asked
-    final norm = pos.normalizeMove(dc.NormalMove(from: f, to: t, promotion: promo ? dc.Role.queen : null));
-    if (!pos.isLegal(norm)) return;
-    final (next, san) = pos.makeSan(norm);
-    final uci = standardUci(pos, norm);
+    final move = playSquares(pos, from, to);
+    if (move == null) return;
+    final (:fen, :san, :uci) = move;
     final base = inSide ? _sFrom : _ply;
     if (uci == _moves.elementAtOrNull(base)?.uci && (!inSide || _sIdx == 0)) return _go(base + 1);
     setState(() {
@@ -146,14 +143,14 @@ class _ReviewMovesScreenState extends State<ReviewMovesScreen> {
       if (!inSide) {
         _mode = _Mode.sideline;
         _sFrom = _ply;
-        _sFens = [pos.fen, next.fen];
+        _sFens = [pos.fen, fen];
         _sSans = [san];
         _sUcis = [uci];
         _sIdx = 1;
       } else if (_sUcis.elementAtOrNull(_sIdx) == uci) {
         _sIdx++;
       } else {
-        _sFens = [..._sFens.take(_sIdx + 1), next.fen];
+        _sFens = [..._sFens.take(_sIdx + 1), fen];
         _sSans = [..._sSans.take(_sIdx), san];
         _sUcis = [..._sUcis.take(_sIdx), uci];
         _sIdx++;
