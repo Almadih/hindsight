@@ -67,6 +67,17 @@ String standardUci(dc.Position pos, dc.Move norm) {
   return norm.uci;
 }
 
+/// The move from [from] to [to] on [pos], by board gesture or engine: next FEN, SAN and standard UCI; null when illegal.
+/// A pawn reaching the last rank becomes [promotion].
+({String fen, String san, String uci})? playSquares(dc.Position pos, String from, String to, {dc.Role promotion = dc.Role.queen}) {
+  final f = dc.Square.fromName(from), t = dc.Square.fromName(to);
+  final promo = pos.board.roleAt(f) == dc.Role.pawn && (to.endsWith('8') || to.endsWith('1'));
+  final norm = pos.normalizeMove(dc.NormalMove(from: f, to: t, promotion: promo ? promotion : null));
+  if (!pos.isLegal(norm)) return null;
+  final (next, san) = pos.makeSan(norm);
+  return (fen: next.fen, san: san, uci: standardUci(pos, norm));
+}
+
 /// White's win% for the eval bar and graph, same curve as the API.
 double whiteWinPct(WhiteEval e) {
   final mate = e.mateWhite;
