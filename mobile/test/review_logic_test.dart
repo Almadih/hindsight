@@ -102,6 +102,10 @@ void main() {
       (url: 'https://www.chess.com/game/live/123456', label: 'Chess.com'),
     );
     expect(
+      originalGameUrl({'Site': 'Chess.com', 'Link': 'https://www.chess.com/game/live/750460ce-ffc4-11f1-a90b-2e30f601000f'}),
+      (url: 'https://www.chess.com/game/live/750460ce-ffc4-11f1-a90b-2e30f601000f', label: 'Chess.com'),
+    );
+    expect(
       originalGameUrl({'Site': 'https://lichess.org/AbCdEfGh'}),
       (url: 'https://lichess.org/AbCdEfGh', label: 'Lichess'),
     );
@@ -109,6 +113,7 @@ void main() {
     expect(originalGameUrl({'Link': 'javascript:alert(1)'}), isNull);
     expect(originalGameUrl({'Link': 'http://www.chess.com/game/live/123'}), isNull);
     expect(originalGameUrl({'Link': 'https://evil.example/game/live/123'}), isNull);
+    expect(originalGameUrl({'Link': 'https://www.chess.com/game/live/750460ce-ffc4-11f1-a90b-2e30f601000'}), isNull);
     expect(originalGameUrl({'Site': 'https://www.chess.com/member/hikaru'}), isNull);
   });
 

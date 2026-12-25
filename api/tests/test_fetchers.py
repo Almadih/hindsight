@@ -92,6 +92,14 @@ def test_fetch_games_chesscom_concurrent():
         ("https://www.chess.com/es/game/live/185338359716", GameRef("chesscom", "live", "185338359716")),
         ("https://www.chess.com/pt-br/analysis/game/live/185338359716", GameRef("chesscom", "live", "185338359716")),
         ("  HTTPS://WWW.CHESS.COM/game/live/42/  ", GameRef("chesscom", "live", "42")),
+        (
+            "https://www.chess.com/game/live/750460ce-ffc4-11f1-a90b-2e30f601000f",
+            GameRef("chesscom", "live", "750460ce-ffc4-11f1-a90b-2e30f601000f"),
+        ),
+        (
+            "https://www.chess.com/game/live/750460CE-FFC4-11F1-A90B-2E30F601000F",
+            GameRef("chesscom", "live", "750460ce-ffc4-11f1-a90b-2e30f601000f"),
+        ),
     ],
 )
 def test_parse_game_url_valid(raw, expected):
@@ -122,6 +130,8 @@ def test_parse_game_url_valid(raw, expected):
         "//www.chess.com/game/live/185338359716",
         "https://www.chess.com/member/hikaru",
         "https://www.chess.com/game/live/abc123",
+        "https://www.chess.com/game/live/750460ce-ffc4-11f1-a90b-2e30f601000",
+        "https://www.chess.com/game/live/750460ce-ffc4-11f1-a90b-2e30f601000g",
         "https://www.chess.com/game/live/123/../456",
         "https://www.chess.com/game/computer/12345",
         "https://lichess.org/training",

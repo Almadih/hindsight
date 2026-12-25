@@ -67,7 +67,7 @@ export function originalGameUrl(headers: Record<string, string>): { url: string;
     const host = u.hostname.toLowerCase();
     if (
       (host === "chess.com" || host === "www.chess.com" || host === "m.chess.com") &&
-      /^\/(?:game\/(?:live|daily)|(?:live|daily)\/game)\/\d+\/?$/.test(u.pathname)
+      /^\/(?:game\/(?:live|daily)|(?:live|daily)\/game)\/(?:\d+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\/?$/.test(u.pathname)
     ) {
       return { url: u.href, label: "Chess.com" };
     }

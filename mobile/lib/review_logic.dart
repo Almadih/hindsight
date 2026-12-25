@@ -205,7 +205,9 @@ String? platformOf(Map<String, String> headers) {
   return site.contains('chess.com') ? 'chesscom' : site.contains('lichess') ? 'lichess' : null;
 }
 
-final _chesscomPath = RegExp(r'^/(?:game/(?:live|daily)|(?:live|daily)/game)/\d+/?$');
+final _chesscomPath = RegExp(
+  r'^/(?:game/(?:live|daily)|(?:live|daily)/game)/(?:\d+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/?$',
+);
 final _lichessPath = RegExp(r'^/[A-Za-z0-9]{8,12}(?:/(?:white|black))?/?$');
 
 /// Verified original Chess.com or Lichess game link from PGN headers, or null for custom/untrusted PGNs.

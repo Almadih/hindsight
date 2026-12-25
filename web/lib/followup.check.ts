@@ -414,6 +414,10 @@ assert.deepEqual(originalGameUrl({ Site: "Chess.com", Link: "https://www.chess.c
   url: "https://www.chess.com/game/live/123456",
   label: "Chess.com",
 });
+assert.deepEqual(originalGameUrl({ Site: "Chess.com", Link: "https://www.chess.com/game/live/750460ce-ffc4-11f1-a90b-2e30f601000f" }), {
+  url: "https://www.chess.com/game/live/750460ce-ffc4-11f1-a90b-2e30f601000f",
+  label: "Chess.com",
+});
 assert.deepEqual(originalGameUrl({ Site: "https://lichess.org/AbCdEfGh" }), {
   url: "https://lichess.org/AbCdEfGh",
   label: "Lichess",
@@ -422,6 +426,7 @@ assert.equal(originalGameUrl({ Site: "Paris FRA" }), null);
 assert.equal(originalGameUrl({ Link: "javascript:alert(1)" }), null);
 assert.equal(originalGameUrl({ Link: "http://www.chess.com/game/live/123" }), null);
 assert.equal(originalGameUrl({ Link: "https://evil.example/game/live/123" }), null);
+assert.equal(originalGameUrl({ Link: "https://www.chess.com/game/live/750460ce-ffc4-11f1-a90b-2e30f601000" }), null);
 assert.equal(originalGameUrl({ Site: "https://www.chess.com/member/hikaru" }), null);
 
 // sidelineBadge: best move, small drop, blunder, mate given and mate allowed.

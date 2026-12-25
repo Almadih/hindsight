@@ -24,7 +24,10 @@ LICHESS_RESERVED = frozenset(
     {"training", "analysis", "practice", "settings", "insights", "timeline", "streamer", "broadcast"}
 )
 _LICHESS_ID_RE = re.compile(r"^[A-Za-z0-9]{8}(?:[A-Za-z0-9]{4})?$")
-_CHESSCOM_ID_RE = re.compile(r"^[0-9]{1,20}$")
+_CHESSCOM_ID_RE = re.compile(
+    r"^(?:[0-9]{1,20}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
+    re.IGNORECASE,
+)
 _LOCALE_RE = re.compile(r"^[a-z]{2}(?:-[a-z]{2})?$")
 _CHESSCOM_ANALYSIS_TABS = frozenset({"review", "analysis", "explorer", "moves"})
 
@@ -132,7 +135,7 @@ def parse_game_url(raw: str) -> GameRef | None:
             kind = parts[2].lower()  # type: ignore[assignment]
             gid = parts[3]
         if kind and gid and _CHESSCOM_ID_RE.fullmatch(gid):
-            return GameRef(platform="chesscom", kind=kind, game_id=gid)
+            return GameRef(platform="chesscom", kind=kind, game_id=gid.lower())
         return None
 
     return None
