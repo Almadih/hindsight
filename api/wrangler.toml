@@ -27,3 +27,7 @@ id = "29616266b5914ba6b52a582343358631"
 # Coach comments. Workers AI always runs remotely, even under `pywrangler dev`, and is billed to the account.
 [ai]
 binding = "AI"
+
+# Optional secrets (set via `wrangler secret put <NAME>`):
+# - STATS_SALT: enables anonymous daily active counts in D1 app_checks.
+# - REPORT_WEBHOOK_URL: fail-open Discord/Slack/generic JSON webhook for POST /api/report alerts (no reporter IP sent).

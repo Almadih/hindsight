@@ -1,5 +1,8 @@
+import asyncio
 import hashlib
+import html
 import json
+import logging
 import re
 import time
 from typing import Literal
@@ -204,6 +207,55 @@ async def review(game_hash: str = Path(pattern=r"^[0-9a-f]{64}$"), env=env):
     raise HTTPException(404, "review not found")
 
 
+REVIEW_BASE_URL = "https://hindsight.almadih.dev/review"
+REPORT_WEBHOOK_TIMEOUT = 3.0
+
+
+async def _notify_report_webhook(env, game_hash: str, ply: int, reason: str) -> None:
+    """Best-effort alert webhook (Slack or Discord) for new reports. Fails open and never includes reporter IP."""
+    try:
+        url = getattr(env, "REPORT_WEBHOOK_URL", None)
+        if not isinstance(url, str):
+            return
+        url = url.strip()
+        if not url.startswith("https://"):
+            return
+        review_url = f"{REVIEW_BASE_URL}?g={game_hash}"
+        title = f"New Hindsight report (ply {ply}): "
+        payload = {
+            # Slack reads `text` and pings on <!channel>, so escape it; Discord reads `content`.
+            "text": f"{title}{html.escape(reason, quote=False)}\n{review_url}",
+            "content": f"{title}{reason}\n{review_url}",
+            "allowed_mentions": {"parse": []},
+            "game_hash": game_hash,
+            "ply": ply,
+            "reason": reason,
+            "url": review_url,
+        }
+        response = await asyncio.wait_for(
+            fetch(url, method="POST", headers={"Content-Type": "application/json"}, body=json.dumps(payload)),
+            timeout=REPORT_WEBHOOK_TIMEOUT,
+        )
+        if not 200 <= response.status < 300:
+            logging.getLogger(__name__).warning("report webhook returned HTTP %s", response.status)
+    except Exception:
+        pass
+
+
+async def _run_after_response(coro) -> None:
+    """Hand `coro` to the Workers runtime's waitUntil so the client doesn't wait; await it where that's unavailable."""
+    task = asyncio.ensure_future(coro)
+    try:
+        from pyodide.ffi import create_proxy
+        from workers import wait_until
+
+        proxy = create_proxy(task)
+        task.add_done_callback(lambda _: proxy.destroy())
+        wait_until(proxy)
+    except Exception:
+        await task
+
+
 @app.post("/api/report")
 async def report_coach(req: CoachReportRequest, request: Request, env=env):
     """Record a user report on a coach note, or on a game or player: then `reason` starts with "Game: " or "White/Black player: "."""
@@ -213,6 +265,7 @@ async def report_coach(req: CoachReportRequest, request: Request, env=env):
     ip = request.headers.get("cf-connecting-ip", "unknown")
     if not await add_coach_report(env.DB, req.game_hash, req.ply, reason, ip, int(time.time())):
         raise HTTPException(429, "Too many reports from your connection today. Try again later.")
+    await _run_after_response(_notify_report_webhook(env, req.game_hash, req.ply, reason))
     return {"ok": True}
 
 

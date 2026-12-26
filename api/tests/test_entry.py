@@ -284,6 +284,167 @@ def test_report_coach_validation_and_rate_limit():
     assert limited.value.status_code == 429
 
 
+def test_report_webhook_fires_without_ip(monkeypatch):
+    env = _env()
+    env.REPORT_WEBHOOK_URL = "https://hooks.example.test/report"
+    calls = []
+
+    async def fake_fetch(url, **kwargs):
+        calls.append((url, kwargs))
+        return SimpleNamespace(status=204)
+
+    monkeypatch.setattr(entry, "fetch", fake_fetch)
+    h = "b" * 64
+    reporter_ip = "203.0.113.42"
+    res = asyncio.run(
+        entry.report_coach(entry.CoachReportRequest(game_hash=h, ply=12, reason="Game: spam"), _req(reporter_ip), env=env)
+    )
+    assert res == {"ok": True}
+    assert len(calls) == 1
+    url, kwargs = calls[0]
+    assert url == env.REPORT_WEBHOOK_URL
+    assert kwargs["method"] == "POST"
+    assert kwargs["headers"]["Content-Type"] == "application/json"
+    body = kwargs["body"]
+    assert reporter_ip not in body
+    payload = json.loads(body)
+    assert payload["game_hash"] == h
+    assert payload["ply"] == 12
+    assert payload["reason"] == "Game: spam"
+    assert payload["url"] == f"https://hindsight.almadih.dev/review?g={h}"
+    assert payload["url"] in payload["content"]
+    assert "12" in payload["content"]
+    assert "Game: spam" in payload["content"]
+    assert payload["text"] == payload["content"]
+    assert payload["allowed_mentions"] == {"parse": []}
+
+
+def _report(env, h, reason="Inaccurate", ply=1):
+    return entry.report_coach(entry.CoachReportRequest(game_hash=h, ply=ply, reason=reason), _req(), env=env)
+
+
+def _webhook_env(url="https://hooks.example.test/secret-token"):
+    env = _env()
+    env.REPORT_WEBHOOK_URL = url
+    return env
+
+
+def _recording_fetch(monkeypatch, status=204):
+    calls = []
+
+    async def fake_fetch(url, **kwargs):
+        calls.append(json.loads(kwargs["body"]))
+        return SimpleNamespace(status=status)
+
+    monkeypatch.setattr(entry, "fetch", fake_fetch)
+    return calls
+
+
+def test_report_webhook_neutralizes_mentions(monkeypatch):
+    calls = _recording_fetch(monkeypatch)
+    asyncio.run(_report(_webhook_env(), "e" * 64, "@everyone <!channel>"))
+    assert calls[0]["allowed_mentions"] == {"parse": []}
+    assert "<!channel>" not in calls[0]["text"]
+    assert "&lt;!channel&gt;" in calls[0]["text"]
+
+
+@pytest.mark.parametrize("url", ["http://hooks.example.test/report", "not a url"])
+def test_report_webhook_rejects_non_https(monkeypatch, url):
+    calls = _recording_fetch(monkeypatch)
+    assert asyncio.run(_report(_webhook_env(url), "e" * 64)) == {"ok": True}
+    assert calls == []
+
+
+def test_report_rate_limit_skips_webhook(monkeypatch):
+    calls = _recording_fetch(monkeypatch)
+    env = _webhook_env()
+    for _ in range(REPORTS_PER_DAY):
+        asyncio.run(_report(env, "e" * 64))
+    with pytest.raises(HTTPException) as limited:
+        asyncio.run(_report(env, "e" * 64))
+    assert limited.value.status_code == 429
+    assert len(calls) == REPORTS_PER_DAY
+
+
+def test_report_webhook_timeout_is_fail_open(monkeypatch):
+    async def slow_fetch(url, **kwargs):
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(entry, "fetch", slow_fetch)
+    monkeypatch.setattr(entry, "REPORT_WEBHOOK_TIMEOUT", 0.01)
+    assert asyncio.run(_report(_webhook_env(), "e" * 64)) == {"ok": True}
+
+
+def test_report_webhook_non_2xx_logs_status_only(monkeypatch, caplog):
+    _recording_fetch(monkeypatch, status=503)
+    assert asyncio.run(_report(_webhook_env(), "e" * 64)) == {"ok": True}
+    assert "503" in caplog.text
+    assert "secret-token" not in caplog.text
+
+
+def test_report_webhook_runs_after_response_with_wait_until(monkeypatch):
+    scheduled = []
+    ffi = types.ModuleType("pyodide.ffi")
+    ffi.create_proxy = lambda task: SimpleNamespace(task=task, destroy=lambda: None)
+    monkeypatch.setitem(sys.modules, "pyodide", types.ModuleType("pyodide"))
+    monkeypatch.setitem(sys.modules, "pyodide.ffi", ffi)
+    monkeypatch.setattr(sys.modules["workers"], "wait_until", scheduled.append, raising=False)
+
+    async def run():
+        release = asyncio.Event()
+
+        async def blocked_fetch(url, **kwargs):
+            await release.wait()
+            return SimpleNamespace(status=204)
+
+        monkeypatch.setattr(entry, "fetch", blocked_fetch)
+        assert await _report(_webhook_env(), "e" * 64) == {"ok": True}
+        assert not scheduled[0].task.done()
+        release.set()
+        await scheduled[0].task
+
+    asyncio.run(run())
+
+
+def test_report_webhook_skipped_when_unset_or_empty(monkeypatch):
+    calls = []
+
+    async def fake_fetch(url, **kwargs):
+        calls.append((url, kwargs))
+        return SimpleNamespace(status=200)
+
+    monkeypatch.setattr(entry, "fetch", fake_fetch)
+    h = "c" * 64
+
+    unset_env = _env()
+    assert asyncio.run(entry.report_coach(entry.CoachReportRequest(game_hash=h, ply=3, reason="Wrong"), _req(), env=unset_env)) == {"ok": True}
+
+    empty_env = _env()
+    empty_env.REPORT_WEBHOOK_URL = "   "
+    assert asyncio.run(entry.report_coach(entry.CoachReportRequest(game_hash=h, ply=3, reason="Wrong"), _req(), env=empty_env)) == {"ok": True}
+    assert calls == []
+
+
+def test_report_webhook_failure_is_fail_open(monkeypatch):
+    env = _env()
+    env.REPORT_WEBHOOK_URL = "https://hooks.example.test/fail"
+
+    async def failing_fetch(url, **kwargs):
+        raise RuntimeError("network down")
+
+    monkeypatch.setattr(entry, "fetch", failing_fetch)
+    h = "d" * 64
+    res = asyncio.run(entry.report_coach(entry.CoachReportRequest(game_hash=h, ply=7, reason="Inaccurate"), _req(), env=env))
+    assert res == {"ok": True}
+
+    async def error_status_fetch(url, **kwargs):
+        return SimpleNamespace(status=500)
+
+    monkeypatch.setattr(entry, "fetch", error_status_fetch)
+    res = asyncio.run(entry.report_coach(entry.CoachReportRequest(game_hash=h, ply=8, reason="Inaccurate"), _req(), env=env))
+    assert res == {"ok": True}
+
+
 def test_app_config_defaults_and_cache_header():
     env = _env()
     res = asyncio.run(entry.app_config(_req(), env=env))
