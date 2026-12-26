@@ -68,6 +68,15 @@ Hindsight is open source under the GPLv3. It is an independent project, not affi
 | Feature graphic (1024 x 500) | `promo/store/out/feature.png` (local, not in git) |
 | Phone screenshots, in order | `promo/store/out/01.png` to `07.png` (local, not in git) |
 
+**Release notes for 1.3.0** (1.3.0+17, max 500)
+
+```text
+• Position analysis now follows your analysis quality setting.
+• Copy or share the FEN of a position.
+• Search your position history by move, label or FEN.
+• Fixed push notification and update check reliability.
+```
+
 **Release notes for 1.2.0** (max 500)
 
 ```text
@@ -101,6 +110,7 @@ Why "Shared" is no:
 - Cloudflare, Firebase and Shorebird process data for us, which Google counts as service providers.
 - Usernames go to Chess.com or Lichess only when the user looks one up.
 - Reviews are public because the user chose to review that game, and the app says reviews are shared.
+- Reports stay in D1 only, unless the operator sets the optional `REPORT_WEBHOOK_URL` moderation alert secret. Then each report's text, game hash, move number and review link (no IP) are also forwarded to that endpoint.
 
 Why **Approximate location** is not selected: Google requires it only when location is inferred from the IP address, and we never do that.
 
@@ -121,7 +131,7 @@ Why **Approximate location** is not selected: Google requires it only when locat
 - Online content: coach notes are AI-generated.
 - News or educational product: Google counts apps that teach.
 
-**Reports:** check them often, because Google expects timely action: `python3 api/scripts/moderate.py list`
+**Reports:** check them often, because Google expects timely action: `python3 api/scripts/moderate.py list`. Optionally set the `REPORT_WEBHOOK_URL` Cloudflare Worker secret (`wrangler secret put REPORT_WEBHOOK_URL`) to receive fail-open alert notifications when a new report is submitted (no reporter IP is sent).
 
 **Note to the reviewer**
 
