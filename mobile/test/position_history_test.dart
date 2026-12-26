@@ -536,5 +536,45 @@ void main() {
         }
       }
     });
+
+    testWidgets('search field narrows items by move, label, or FEN and clears cleanly', (tester) async {
+      savePosition(standardFen, ['e2e4'], time: 100);
+      await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const PositionHistoryScreen()));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing); // hidden when only 1 item
+
+      savePosition(_fenEndgame, ['e1e7'], time: 200);
+      savePosition(standardFen, ['f2f3', 'e7e5', 'g2g4', 'd8h4'], time: 300);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const PositionHistoryScreen()));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'Re7');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1. Re7'), findsOneWidget);
+      expect(find.textContaining('1. e4'), findsNothing);
+      expect(find.text('Checkmate'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'checkmate');
+      await tester.pumpAndSettle();
+      expect(find.text('Checkmate'), findsOneWidget);
+      expect(find.textContaining('1. Re7'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), '4R3');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1. Re7'), findsOneWidget);
+      expect(find.text('Checkmate'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'nonexistent-xyz');
+      await tester.pumpAndSettle();
+      expect(find.text('No matching positions'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Clear filter'));
+      await tester.pumpAndSettle();
+      expect(find.text('Checkmate'), findsOneWidget);
+      expect(find.textContaining('1. Re7'), findsOneWidget);
+      expect(find.textContaining('1. e4'), findsOneWidget);
+    });
   });
 }

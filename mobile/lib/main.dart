@@ -76,6 +76,7 @@ class _HindsightAppState extends State<HindsightApp> with WidgetsBindingObserver
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      unawaited(refreshPushOnResume());
       final ctx = navKey.currentContext;
       if (ctx != null) unawaited(checkForUpdate(ctx));
     }

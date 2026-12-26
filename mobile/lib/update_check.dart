@@ -10,6 +10,14 @@ import 'theme.dart';
 const _cooldown = Duration(minutes: 15);
 DateTime? _lastCheck;
 bool _dialogOpen = false;
+bool _inFlight = false;
+
+@visibleForTesting
+void resetUpdateCheckForTesting() {
+  _lastCheck = null;
+  _dialogOpen = false;
+  _inFlight = false;
+}
 
 /// Google Play policy: apps it installed may only update through Play, never from our own APK link.
 bool isPlayInstall(PackageInfo info) => info.installerStore == 'com.android.vending';
@@ -113,17 +121,21 @@ Future<void> showUpdateDialog(BuildContext context, UpdatePrompt prompt) async {
 }
 
 Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
-  if (_dialogOpen) return;
+  if (_dialogOpen || _inFlight) return;
   final now = DateTime.now();
   if (!force && _lastCheck != null && now.difference(_lastCheck!) < _cooldown) return;
-  _lastCheck = now;
 
+  _inFlight = true;
   try {
     final info = await PackageInfo.fromPlatform();
     final config = await fetchAppConfig(version: info.version);
+    _lastCheck = now;
     if (isPlayInstall(info)) return; // after the fetch, which also feeds the active-user count
     final prompt = evaluateUpdate(info.version, config, dismissedVersion: dismissedUpdateVersion);
     if (prompt == null || !context.mounted) return;
     await showUpdateDialog(context, prompt);
-  } catch (_) {}
+  } catch (_) {
+  } finally {
+    _inFlight = false;
+  }
 }

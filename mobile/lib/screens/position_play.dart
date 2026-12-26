@@ -2,12 +2,15 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:dartchess/dartchess.dart' as dc;
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart' hide Badge;
+import 'package:share_plus/share_plus.dart';
 
 import '../engine.dart' show analyzePositions;
 import '../models.dart';
 import '../position_history.dart';
+import '../prefs.dart';
 import '../review_logic.dart';
 import '../theme.dart';
 import '../widgets/board.dart';
@@ -18,6 +21,9 @@ import '../widgets/move_strips.dart';
 import '../widgets/sfx.dart';
 
 const _roles = {dc.Role.queen: 'Queen', dc.Role.rook: 'Rook', dc.Role.bishop: 'Bishop', dc.Role.knight: 'Knight'};
+
+/// Engine depth used by position analysis, following the user's analysis quality setting.
+int positionAnalysisDepth() => qualityDepth[quality] ?? 14;
 
 /// "Analyze position": play both sides from [fen] with the engine judging each move.
 class PositionPlayScreen extends StatefulWidget {
@@ -100,7 +106,13 @@ class _PositionPlayScreenState extends State<PositionPlayScreen> {
     try {
       final ev = widget.eval != null
           ? await widget.eval!(fen)
-          : (await analyzePositions([fen], depth: 18, multiPv: 1, cancel: job.future, cancelled: () => job.isCompleted)).first;
+          : (await analyzePositions(
+              [fen],
+              depth: positionAnalysisDepth(),
+              multiPv: 1,
+              cancel: job.future,
+              cancelled: () => job.isCompleted,
+            )).first;
       if (ev.lines.isEmpty) throw StateError('no engine lines');
       if (mounted) setState(() => _evals[fen] = ev);
     } catch (_) {
@@ -145,7 +157,9 @@ class _PositionPlayScreenState extends State<PositionPlayScreen> {
       setState(() => _selected = null);
       final role = await _pickPromotion(pos.turn == dc.Side.white ? 'w' : 'b');
       if (!mounted || role == null || _fen != fen) return;
-      move = playSquares(pos, from, to, promotion: role)!;
+      final promoted = playSquares(pos, from, to, promotion: role);
+      if (promoted == null) return;
+      move = promoted;
     }
     _commit(move);
   }
@@ -363,6 +377,25 @@ class _PositionPlayScreenState extends State<PositionPlayScreen> {
             tooltip: 'Flip board',
             onPressed: () => setState(() => _flipped = !_flipped),
             icon: const Icon(Icons.swap_vert),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'Position options',
+            onSelected: (v) async {
+              if (v == 'copy_fen') {
+                final messenger = ScaffoldMessenger.of(context);
+                await Clipboard.setData(ClipboardData(text: _fen));
+                if (!mounted) return;
+                messenger
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(const SnackBar(content: Text('FEN copied'), persist: false));
+              } else if (v == 'share_fen') {
+                await SharePlus.instance.share(ShareParams(text: _fen));
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'copy_fen', child: Text('Copy FEN')),
+              PopupMenuItem(value: 'share_fen', child: Text('Share FEN')),
+            ],
           ),
         ],
       ),

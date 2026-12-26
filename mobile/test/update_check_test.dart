@@ -208,4 +208,67 @@ void main() {
       }
     });
   }
+
+  testWidgets('checkForUpdate retries after a failed fetch without locking cooldown', (tester) async {
+    resetUpdateCheckForTesting();
+    PackageInfo.setMockInitialValues(
+      appName: 'Hindsight', packageName: 'dev.almadih.hindsight', version: '1.0.0', buildNumber: '1',
+      buildSignature: '', installerStore: 'com.android.vending',
+    );
+    final old = api.client;
+    addTearDown(() {
+      api.client = old;
+      resetUpdateCheckForTesting();
+    });
+    var calls = 0;
+    api.client = MockClient((_) async {
+      calls++;
+      if (calls == 1) return http.Response('err', 500);
+      return http.Response(
+        jsonEncode({'latest_version': '1.0.0', 'min_version': '1.0.0', 'title': '', 'message': '', 'store_url': ''}),
+        200,
+      );
+    });
+    await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const Scaffold()));
+    final ctx = tester.element(find.byType(Scaffold));
+    await checkForUpdate(ctx);
+    expect(calls, 1);
+
+    // Failed fetch must not start the 15-minute cooldown.
+    await checkForUpdate(ctx);
+    expect(calls, 2);
+
+    // Successful fetch starts the cooldown.
+    await checkForUpdate(ctx);
+    expect(calls, 2);
+  });
+
+  testWidgets('overlapping checkForUpdate calls issue one fetch', (tester) async {
+    resetUpdateCheckForTesting();
+    PackageInfo.setMockInitialValues(
+      appName: 'Hindsight', packageName: 'dev.almadih.hindsight', version: '1.0.0', buildNumber: '1',
+      buildSignature: '', installerStore: 'com.android.vending',
+    );
+    final old = api.client;
+    addTearDown(() {
+      api.client = old;
+      resetUpdateCheckForTesting();
+    });
+    var calls = 0;
+    api.client = MockClient((_) async {
+      calls++;
+      return http.Response(
+        jsonEncode({'latest_version': '1.0.0', 'min_version': '1.0.0', 'title': '', 'message': '', 'store_url': ''}),
+        200,
+      );
+    });
+    await tester.pumpWidget(MaterialApp(theme: appTheme(), home: const Scaffold()));
+    final ctx = tester.element(find.byType(Scaffold));
+    await Future.wait([checkForUpdate(ctx), checkForUpdate(ctx)]);
+    expect(calls, 1);
+
+    // The guard is released afterwards.
+    await checkForUpdate(ctx, force: true);
+    expect(calls, 2);
+  });
 }

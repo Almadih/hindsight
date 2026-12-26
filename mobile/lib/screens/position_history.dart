@@ -35,9 +35,29 @@ class PositionHistoryScreen extends StatefulWidget {
 
 class _PositionHistoryScreenState extends State<PositionHistoryScreen> {
   late List<SavedPosition> _items = loadPositions();
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   void _reload() {
     if (mounted) setState(() => _items = loadPositions());
+  }
+
+  bool _matchesQuery(SavedPosition entry, String q) {
+    if (q.isEmpty) return true;
+    final stateLabel = _stateLabel(entry.finalFen).toLowerCase();
+    final movesText = (entry.sans.isEmpty ? 'No moves played' : numberedMoves(entry.fen, entry.sans).join(' ')).toLowerCase();
+    final dateText = formatPositionDate(entry.time).toLowerCase();
+    return entry.fen.toLowerCase().contains(q) ||
+        entry.finalFen.toLowerCase().contains(q) ||
+        stateLabel.contains(q) ||
+        movesText.contains(q) ||
+        dateText.contains(q);
   }
 
   // A SnackBar outlives this screen; clear queued ones and drop the current one at once.
@@ -244,6 +264,9 @@ class _PositionHistoryScreenState extends State<PositionHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final q = _query.trim().toLowerCase();
+    final visible = q.isEmpty ? _items : [for (final e in _items) if (_matchesQuery(e, q)) e];
+    final showSearch = _items.length >= 2 || _query.isNotEmpty;
     return PopScope(
       onPopInvokedWithResult: (_, _) => _dismissUndo(),
       child: Scaffold(
@@ -264,10 +287,56 @@ class _PositionHistoryScreenState extends State<PositionHistoryScreen> {
               : Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-                    child: ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _items.length,
-                      itemBuilder: (_, i) => _row(_items[i]),
+                    child: Column(
+                      children: [
+                        if (showSearch)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                            child: TextField(
+                              controller: _search,
+                              onChanged: (v) => setState(() => _query = v),
+                              textInputAction: TextInputAction.search,
+                              decoration: InputDecoration(
+                                hintText: 'Filter by move, label, or FEN',
+                                prefixIcon: const Icon(Icons.search, size: 20),
+                                suffixIcon: _query.isEmpty
+                                    ? null
+                                    : IconButton(
+                                        tooltip: 'Clear filter',
+                                        icon: const Icon(Icons.close, size: 18),
+                                        onPressed: () {
+                                          _search.clear();
+                                          setState(() => _query = '');
+                                        },
+                                      ),
+                                filled: true,
+                                fillColor: kCard,
+                                isDense: true,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  borderSide: BorderSide.none,
+                                ),
+                              ),
+                            ),
+                          ),
+                        Expanded(
+                          child: visible.isEmpty
+                              ? const Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.all(24),
+                                    child: Text(
+                                      'No matching positions',
+                                      style: TextStyle(fontSize: 15, color: kMuted),
+                                    ),
+                                  ),
+                                )
+                              : ListView.builder(
+                                  padding: const EdgeInsets.all(16),
+                                  itemCount: visible.length,
+                                  itemBuilder: (_, i) => _row(visible[i]),
+                                ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

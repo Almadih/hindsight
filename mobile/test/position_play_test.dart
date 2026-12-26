@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dartchess/dartchess.dart' as dc;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hindsight/models.dart';
 import 'package:hindsight/prefs.dart';
@@ -399,5 +400,35 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'scale=$scale');
     }
     sem.dispose();
+  });
+
+  test('positionAnalysisDepth follows qualityDepth setting', () {
+    expect(positionAnalysisDepth(), qualityDepth['quick']);
+    quality = 'standard';
+    expect(positionAnalysisDepth(), qualityDepth['standard']);
+    quality = 'deep';
+    expect(positionAnalysisDepth(), qualityDepth['deep']);
+  });
+
+  testWidgets('Copy FEN menu action copies current FEN and shows feedback', (tester) async {
+    String? copied;
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await open(tester, standardFen, fakeEval);
+    await tapMove(tester, 'e2', 'e4');
+    await tester.tap(find.byTooltip('Position options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy FEN'));
+    await tester.pumpAndSettle();
+
+    expect(copied, after(standardFen, 'e2e4'));
+    expect(find.text('FEN copied'), findsOneWidget);
   });
 }
