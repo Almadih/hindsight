@@ -174,7 +174,10 @@ export default function Home() {
               Hindsight
             </Link>
             {/* Phones: logo + sound on row one, links on a full-width row two (order swaps them back from sm up). */}
-            <div className="order-last flex w-full items-center justify-between gap-x-4 sm:order-none sm:ml-auto sm:w-auto sm:justify-end">
+            <div className="order-last flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:order-none sm:ml-auto sm:w-auto sm:justify-end">
+              <Link href="/position" className="text-sm text-muted hover:text-fg">
+                Analyzer
+              </Link>
               <Link href="/how-it-works" className="text-sm text-muted hover:text-fg">
                 How it works
               </Link>
@@ -396,6 +399,9 @@ export default function Home() {
 
       <footer className="mx-auto w-full max-w-[1400px] px-4 pb-10 text-sm text-muted sm:px-8">
         <nav className="mb-4 flex flex-wrap gap-x-5 gap-y-2">
+          <Link href="/position" className="hover:text-fg">
+            Position analyzer
+          </Link>
           <Link href="/how-it-works" className="hover:text-fg">
             How it works
           </Link>

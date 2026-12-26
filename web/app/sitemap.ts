@@ -7,6 +7,7 @@ export const dynamic = "force-static";
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${SITE}/`, lastModified: "2026-12-11" },
+    { url: `${SITE}/position`, lastModified: "2026-12-26" },
     { url: `${SITE}/how-it-works`, lastModified: "2026-12-11" },
     { url: `${SITE}/how-to-review-a-chess-game`, lastModified: "2026-12-03" },
     { url: `${SITE}/brilliant-move`, lastModified: "2026-12-25" },
@@ -16,7 +17,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE}/blunder-mistake-inaccuracy`, lastModified: "2026-12-11" },
     { url: `${SITE}/miss-in-chess`, lastModified: "2026-12-21" },
     { url: `${SITE}/game-rating`, lastModified: "2026-12-11" },
-    { url: `${SITE}/privacy`, lastModified: "2026-12-23" },
+    { url: `${SITE}/privacy`, lastModified: "2026-12-26" },
     { url: `${SITE}/terms`, lastModified: "2026-12-23" },
   ];
 }

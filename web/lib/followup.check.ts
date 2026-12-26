@@ -16,6 +16,8 @@ import { parseInfo } from "./engine/uci.ts";
 import { parsePgn, reportPgn, START_FEN } from "./pgn.ts";
 import { capturedPieces, decidingMoments, followUpLine, isForced, isGoodRetry, keyMoments, originalGameUrl, personalize, positionWhiteEval, sidelineBadge, whiteWinPct } from "./review.ts";
 import type { ReviewMove } from "./types.ts";
+import { deletePosition, loadPositions, MAX_POSITIONS, replayLine, restorePosition, savePosition, searchPositions } from "./position-history.ts";
+import { positionFen } from "./position-setup.ts";
 
 // Scholar's mate: the line stops at mate even though the PV goes on.
 const mate = followUpLine("r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4", ["h5f7", "e8f7", "a2a3"]);
@@ -446,3 +448,44 @@ assert.equal(originalGameUrl({ Site: "https://www.chess.com/member/hikaru" }), n
 }
 
 console.log("followUpLine ok");
+
+// /position: FEN legality and the history merge rules.
+{
+  assert.equal(positionFen("junk").fen, undefined);
+  assert.equal(positionFen("8/8/8/8/8/8/8/8 w - - 0 1").error, "The board is empty.");
+  assert.match(positionFen("4k3/8/8/8/8/8/8/4R1K1 w - -").error!, /Black is in check/);
+  assert.match(positionFen("8/8/8/3kK3/8/8/8/8 w - -").error!, /in check/);
+  assert.match(positionFen("P3k3/8/8/8/8/8/8/4K3 w - -").error!, /Pawns/);
+  // Rights and en passant the board can't back are dropped, and the 50-move clock is reset.
+  assert.equal(positionFen("4k3/8/8/8/8/8/8/4K3 w KQkq e6 99 7").fen, "4k3/8/8/8/8/8/8/4K3 w - - 0 7");
+  assert.equal(positionFen(START_FEN).fen, START_FEN);
+  assert.equal(replayLine(START_FEN, ["e2e4", "e2e4", "e7e5"]).ucis.length, 1);
+
+  const store = new Map<string, string>();
+  globalThis.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) } as Storage;
+  store.set("hindsight:positions", "not json");
+  assert.deepEqual(loadPositions(), []);
+  const lines = () => loadPositions().map((p) => p.moves.join(" "));
+  let own = savePosition(START_FEN, [], null, 1);
+  own = savePosition(START_FEN, ["e2e4"], own, 2);
+  savePosition(START_FEN, ["d2d4"], own, 3); // a branch updates this session's entry
+  assert.deepEqual(lines(), ["d2d4"]);
+  savePosition(START_FEN, ["d2d4", "d7d5"], null, 4); // extends: the shorter line goes
+  assert.equal(savePosition(START_FEN, ["d2d4"], null, 5), null); // a prefix never overwrites the longer line
+  assert.deepEqual(lines(), ["d2d4 d7d5"]);
+  savePosition(START_FEN, ["c2c4"], null, 6);
+  const [newest] = loadPositions();
+  deletePosition(newest);
+  restorePosition(newest);
+  assert.deepEqual(lines(), ["c2c4", "d2d4 d7d5"]);
+  assert.equal(searchPositions(loadPositions(), "1. d4").length, 1);
+  for (let i = 0; i < MAX_POSITIONS + 5; i++) savePosition(`4k3/8/8/8/8/8/8/4K3 w - - 0 ${i + 1}`, []);
+  assert.equal(loadPositions().length, MAX_POSITIONS);
+  // Deleting an entry with an illegal trailing move removes the raw stored entry.
+  store.set("hindsight:positions", JSON.stringify([{ fen: START_FEN, moves: ["e2e4", "badmove"], time: 100 }]));
+  const [trimmed] = loadPositions();
+  assert.deepEqual(trimmed.moves, ["e2e4"]);
+  deletePosition(trimmed);
+  assert.deepEqual(loadPositions(), []);
+}
+console.log("position ok");

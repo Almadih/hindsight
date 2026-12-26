@@ -9,6 +9,7 @@ export const SECTION = "pt-16 lg:pt-24";
 export const A = "underline decoration-line underline-offset-4 hover:text-fg";
 
 const GUIDES = [
+  ["/position", "Position analyzer"],
   ["/how-it-works", "How it works"],
   ["/how-to-review-a-chess-game", "How to review a chess game"],
   ["/brilliant-move", "What makes a move brilliant"],

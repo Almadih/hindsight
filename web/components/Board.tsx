@@ -29,7 +29,7 @@ type Props = {
   fx?: { intensity: FxIntensity; prevFen: string };
   /** Unique per page when several boards are shown. */
   id?: string;
-  /** An engine suggestion to draw when there is no reviewed move (the live analysis screen). */
+  /** An engine suggestion to draw for the position on the board (live analysis and /position). */
   hintUci?: string;
   /** Tap-to-move (retry): squares report taps, and the picked square is highlighted. */
   onSquareClick?: (square: string) => void;
@@ -102,7 +102,7 @@ export function Board({ fen, flipped, move, onMove, fx, id = "review-board", hin
             arrowOptions: ARROWS,
             arrows: showBest
               ? [{ startSquare: move.bestUci!.slice(0, 2), endSquare: move.bestUci!.slice(2, 4), color: BEST_ARROW }]
-              : !move && hintUci
+              : hintUci
                 ? [{ startSquare: hintUci.slice(0, 2), endSquare: hintUci.slice(2, 4), color: BEST_ARROW }]
                 : [],
             // A custom squareRenderer replaces the wrapper that would apply `squareStyles`, so tint here instead.
