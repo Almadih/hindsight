@@ -398,6 +398,7 @@ export function Review({ report, startFen, shared, shareUrl, initialPly, onReana
           platform={platform}
           shared={shared}
           shareUrl={shareUrl}
+          fen={fen}
           sound={sound}
           onToggleSound={toggleSound}
           onReanalyze={onReanalyze}

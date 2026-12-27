@@ -55,6 +55,11 @@ const FAQ: { q: string; a: string; link?: { href: string; text: string } }[] = [
     a: "From the winning chances each move loses, checked against Chess.com's own numbers.",
     link: { href: "/chess-accuracy", text: "How accuracy works" },
   },
+  {
+    q: "Can I analyze a single position or FEN?",
+    a: "Yes. Set up the board or paste a FEN and Stockfish 19 analyzes it in your browser, with no account.",
+    link: { href: "/position", text: "Open the position analyzer" },
+  },
 ];
 
 const FREE = { "@type": "Offer", price: 0, priceCurrency: "USD" };
@@ -176,7 +181,7 @@ export default function Home() {
             {/* Phones: logo + sound on row one, links on a full-width row two (order swaps them back from sm up). */}
             <div className="order-last flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:order-none sm:ml-auto sm:w-auto sm:justify-end">
               <Link href="/position" className="text-sm text-muted hover:text-fg">
-                Analyzer
+                Position analyzer
               </Link>
               <Link href="/how-it-works" className="text-sm text-muted hover:text-fg">
                 How it works
@@ -186,7 +191,7 @@ export default function Home() {
                 className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-sm font-bold text-[#141311] hover:brightness-110"
               >
                 <Icon name="download" size={16} />
-                Get the Android app
+                Get the <span className="hidden sm:inline">Android </span>app
               </a>
               <p className="hidden text-sm text-muted lg:block">Free · No account · Chess.com & Lichess</p>
             </div>
@@ -210,6 +215,13 @@ export default function Home() {
               See where your game turned: every move rated, mistakes explained, the better move on the board.
             </p>
             <p className="mt-3 max-w-[40ch] text-sm text-muted">60 reviews a day, powered by Stockfish.</p>
+            <p className="mt-1 text-sm text-muted">
+              Just one position?{" "}
+              <Link href="/position" className="underline decoration-line underline-offset-4 hover:text-fg">
+                Analyze a board or FEN
+              </Link>
+              .
+            </p>
           </div>
 
           <div
@@ -337,6 +349,17 @@ export default function Home() {
             </div>
             <VerdictLadder />
           </div>
+        </section>
+
+        <section className="mx-auto w-full max-w-[1400px] px-4 pt-20 pb-16 sm:px-8 lg:pt-28">
+          <h2 className="text-[clamp(2rem,3.6vw,3.25rem)] leading-none font-extrabold tracking-[-0.035em] text-balance">Analyze any position</h2>
+          <p className="mt-4 max-w-[52ch] text-lg text-pretty text-muted">
+            Set up a board or paste a FEN. Stockfish 19 runs in your browser and shows the eval, the best-move arrow and the best line. Play it out, then share the
+            position as a link.
+          </p>
+          <Link href="/position" className="mt-6 inline-block rounded-lg bg-raised px-6 py-3.5 font-bold hover:bg-line">
+            Open the position analyzer
+          </Link>
         </section>
 
         <section id="mobile" className="mx-auto w-full max-w-[1400px] scroll-mt-6 px-4 pt-20 pb-16 sm:px-8 lg:pt-28">

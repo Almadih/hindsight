@@ -15,13 +15,15 @@ type Props = {
   platform: "chesscom" | "lichess" | null;
   shared: boolean;
   shareUrl?: string;
+  /** The position on the board right now, sideline or retry included. */
+  fen: string;
   sound: boolean;
   onToggleSound: () => void;
   onReanalyze: () => void;
 };
 
 /** Review sidebar header: navigation, share/sound actions, game title, opening, and analysis depth toolbar. */
-export function ReviewHeader({ report, names, me, myName, platform, shared, shareUrl, sound, onToggleSound, onReanalyze }: Props) {
+export function ReviewHeader({ report, names, me, myName, platform, shared, shareUrl, fen, sound, onToggleSound, onReanalyze }: Props) {
   const { headers } = report;
   const origin = originalGameUrl(headers);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
@@ -54,7 +56,7 @@ export function ReviewHeader({ report, names, me, myName, platform, shared, shar
   return (
     <header className="order-4 flex flex-col gap-3 lg:order-none">
       {/* Top Utility Row: Navigation & Actions */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/"
           className="inline-flex items-center gap-1.5 rounded py-1 text-xs font-medium text-muted transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
@@ -65,7 +67,17 @@ export function ReviewHeader({ report, names, me, myName, platform, shared, shar
           <span>New review</span>
         </Link>
 
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
+          {/* New tab: the ply and sidelines live only in this page's state. No prefetch: the href changes every move. */}
+          <Link
+            href={`/position?fen=${encodeURIComponent(fen)}`}
+            prefetch={false}
+            target="_blank"
+            className="inline-flex items-center rounded bg-raised/60 hover:bg-raised px-2 py-1 text-xs font-medium text-muted hover:text-fg border border-line/50 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+            title="Analyze this position (opens in a new tab)"
+          >
+            Analyze position
+          </Link>
           {origin && (
             <a
               href={origin.url}

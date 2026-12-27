@@ -22,12 +22,19 @@ const lost = (m: typeof MISTAKE) => (m.wBefore - m.wAfter).toFixed(1);
 
 export default function HowItWorks() {
   return (
-    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-11-23" updated="November 2026">
+    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-27" updated="December 2026">
       <section className={SECTION}>
         <h2 className={H2}>Engine</h2>
         <p className={P}>
           Stockfish 19 runs in your browser, so nothing is queued. You can start up to 60 new reviews a day; opening a game someone already reviewed is free. Quick,
           standard and deep reviews search to depth {QUALITY_DEPTH.quick}, {QUALITY_DEPTH.standard} and {QUALITY_DEPTH.deep}.
+        </p>
+        <p className={P}>
+          To check a single position instead of a whole game, set it up or paste its FEN in the{" "}
+          <Link href="/position" className={A}>
+            position analyzer
+          </Link>
+          .
         </p>
       </section>
 

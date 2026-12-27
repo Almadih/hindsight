@@ -13,7 +13,7 @@ export const metadata = pageMeta(PATH, META_TITLE, DESCRIPTION);
 
 export default function HowToReviewAChessGame() {
   return (
-    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-03" updated="December 2026">
+    <ArticleShell path={PATH} title={TITLE} description={DESCRIPTION} modified="2026-12-27" updated="December 2026">
       <section className={SECTION}>
         <p className={P}>
           Reviewing a chess game does not mean clicking through every engine arrow for an hour. A useful review takes ten minutes and focuses on the one or two
@@ -66,6 +66,13 @@ export default function HowToReviewAChessGame() {
           Passively watching engine lines feels productive, but active recall is what sticks. On every mistake or blunder, Hindsight keeps the best move hidden
           at first so you can try to solve the position yourself. Press <strong>Retry this move</strong> and play your candidate on the board; only after testing
           your own idea should you press <strong>Show answer</strong> and <strong>Play the best line</strong> to see why the engine&rsquo;s move works.
+        </p>
+        <p className={P}>
+          To dig further into one position, press <strong>Analyze position</strong> to open it in the{" "}
+          <Link href="/position" className={A}>
+            position analyzer
+          </Link>{" "}
+          and try other ideas, with Stockfish judging each move.
         </p>
       </section>
 

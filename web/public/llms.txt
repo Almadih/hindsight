@@ -9,6 +9,10 @@
 - [What makes a move brilliant](https://hindsight.almadih.dev/brilliant-move): the exact test for a Brilliant move, with Morphy's Opera Game as the example
 - [How chess accuracy works](https://hindsight.almadih.dev/chess-accuracy): move and game accuracy formulas and a per-rating-band comparison with Chess.com
 
+## Tools
+
+- [Chess Position Analyzer](https://hindsight.almadih.dev/position): set up a board or paste a FEN and analyze it with Stockfish 19 in the browser; play out lines and share the position. No account.
+
 ## Links
 
 - [Review a game](https://hindsight.almadih.dev/)
