@@ -1,4 +1,5 @@
 import 'package:dartchess/dartchess.dart' as dc;
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart' hide Badge;
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -43,8 +44,10 @@ class ChessBoard extends StatefulWidget {
     this.selected,
     this.onTap,
     this.onMove,
+    this.onDropOffBoard,
     this.onSwipe,
     this.dimmed = false,
+    this.freeDrag = false,
   });
   final String fen;
   final double size;
@@ -55,10 +58,14 @@ class ChessBoard extends StatefulWidget {
   final ValueChanged<String>? onTap;
   /// Called with (from, to) when a piece is dragged and dropped.
   final void Function(String from, String to)? onMove;
+  /// Called with (from) when a [freeDrag] piece is dropped outside the board.
+  final void Function(String from)? onDropOffBoard;
   /// Horizontal fling that doesn't start on a piece: -1 for left, 1 for right.
   final ValueChanged<int>? onSwipe;
   /// Sideline: grey squares show we've left the game.
   final bool dimmed;
+  /// Setup mode: drag any piece to any square without legal-move indicators, or drop off-board.
+  final bool freeDrag;
 
   @override
   State<ChessBoard> createState() => _ChessBoardState();
@@ -114,6 +121,18 @@ class _ChessBoardState extends State<ChessBoard> {
     };
   }
 
+  // [freeDrag] drop: off the board removes the piece.
+  void _drop(String Function(Offset) nameAt) {
+    final sq = _dragFrom!, at = _dragAt!;
+    final from = String.fromCharCodes([97 + sq % 8, 49 + sq ~/ 8]);
+    setState(() => _dragFrom = _dragAt = null);
+    if (at.dx < 0 || at.dx >= widget.size || at.dy < 0 || at.dy >= widget.size) {
+      widget.onDropOffBoard?.call(from);
+    } else if (from != nameAt(at)) {
+      widget.onMove?.call(from, nameAt(at));
+    }
+  }
+
   Offset _pos(int sq, double s) {
     final f = sq % 8, r = sq ~/ 8;
     return Offset((widget.flipped ? 7 - f : f) * s, (widget.flipped ? r : 7 - r) * s);
@@ -124,7 +143,7 @@ class _ChessBoardState extends State<ChessBoard> {
     final p = _pieces[sq];
     final hints = [
       if (widget.selected == name) 'selected',
-      if (_dests.containsKey(sq)) 'possible move',
+      if (!widget.freeDrag && _dests.containsKey(sq)) 'possible move',
       if (lm != null && (name == lm.substring(0, 2) || name == lm.substring(2, 4))) 'last move',
     ];
     final o = _pos(sq, s);
@@ -165,12 +184,15 @@ class _ChessBoardState extends State<ChessBoard> {
 
     final noAnim = MediaQuery.disableAnimationsOf(context);
     final dragging = _dragFrom;
-    final dests = _destsOf(widget.onMove == null ? null : dragging ?? (widget.selected == null ? null : _sq(widget.selected!)));
+    final dests = widget.freeDrag
+        ? const <int, bool>{}
+        : _destsOf(widget.onMove == null ? null : dragging ?? (widget.selected == null ? null : _sq(widget.selected!)));
     final fxColor = widget.badge != null && const {Badge.brilliant, Badge.great, Badge.blunder, Badge.miss}.contains(widget.badge)
         ? badgeMeta[widget.badge]!.color
         : null;
-    final pans = widget.onMove != null || widget.onSwipe != null;
-    return GestureDetector(
+    // freeDrag sits in scroll views, so it has its own recognizer instead of the pan.
+    final pans = !widget.freeDrag && (widget.onMove != null || widget.onSwipe != null);
+    final board = GestureDetector(
       onTapUp: widget.onTap == null ? null : (d) => widget.onTap!(nameAt(d.localPosition)),
       // One pan recognizer for drag and swipe: a separate outer swipe would win horizontal drags (18px slop vs the pan's 36).
       onPanStart: !pans
@@ -185,19 +207,27 @@ class _ChessBoardState extends State<ChessBoard> {
                 });
               }
             },
-      onPanUpdate: dragging == null ? null : (d) => setState(() => _dragAt = d.localPosition),
+      onPanUpdate: !pans ? null : (d) {
+        if (_dragFrom != null) setState(() => _dragAt = d.localPosition);
+      },
       onPanEnd: !pans ? null : (d) {
-        if (dragging == null) {
+        final fromSq = _dragFrom;
+        if (fromSq == null) {
           final v = d.velocity.pixelsPerSecond.dx;
           if (!_onPiece && v.abs() > 300) widget.onSwipe?.call(v < 0 ? 1 : -1);
           return;
         }
-        final from = String.fromCharCodes([97 + dragging % 8, 49 + dragging ~/ 8]);
-        final to = nameAt(_dragAt!);
+        final from = String.fromCharCodes([97 + fromSq % 8, 49 + fromSq ~/ 8]);
+        final at = _dragAt!;
+        final to = nameAt(at);
         setState(() => _dragFrom = _dragAt = null);
-        if (from != to) widget.onMove!(from, to);
+        if (from != to) {
+          widget.onMove?.call(from, to);
+        }
       },
-      onPanCancel: !pans ? null : () => setState(() => _dragFrom = _dragAt = null),
+      onPanCancel: !pans ? null : () => setState(() {
+        _dragFrom = _dragAt = null;
+      }),
       child: SizedBox(
         width: widget.size,
         height: widget.size,
@@ -262,7 +292,84 @@ class _ChessBoardState extends State<ChessBoard> {
         ),
       ),
     );
+    if (!widget.freeDrag || widget.onMove == null) return board;
+    // Below any ancestor scroll view, so it sees each move first and can claim it.
+    return RawGestureDetector(
+      excludeFromSemantics: true,
+      gestures: {
+        _PieceDragRecognizer: GestureRecognizerFactoryWithHandlers<_PieceDragRecognizer>(
+          _PieceDragRecognizer.new,
+          (r) => r
+            ..hasPiece = ((o) => _pieces.containsKey(_sq(nameAt(o))))
+            ..onDrag = ((from, at) => setState(() {
+              _dragFrom = _sq(nameAt(from));
+              _dragAt = at;
+            }))
+            ..onDrop = (() => _drop(nameAt))
+            ..onCancel = (() => setState(() => _dragFrom = _dragAt = null)),
+        ),
+      },
+      child: board,
+    );
   }
+}
+
+/// Claims a touch on a piece after a few pixels in any direction, ahead of a scroll view's 18px slop.
+/// Empty squares are ignored (the page scrolls) and a shorter touch stays a tap.
+class _PieceDragRecognizer extends OneSequenceGestureRecognizer {
+  static const _slop = 8.0;
+
+  late bool Function(Offset) hasPiece;
+  late void Function(Offset from, Offset at) onDrag;
+  late VoidCallback onDrop, onCancel;
+  Offset? _down; // non-null while a pointer is tracked
+  bool _dragging = false;
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) => _down == null && hasPiece(event.localPosition) && super.isPointerAllowed(event);
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event); // tracks with the transform, so positions stay board-local
+    _down = event.localPosition;
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent) {
+      if (!_dragging && (event.localPosition - _down!).distance >= _slop) {
+        _dragging = true;
+        resolve(GestureDisposition.accepted);
+      }
+      if (_dragging) onDrag(_down!, event.localPosition);
+    } else if (event is PointerUpEvent) {
+      if (_dragging) {
+        onDrop();
+      } else {
+        resolve(GestureDisposition.rejected); // or the arena sweep would swallow the tap
+      }
+    } else if (event is PointerCancelEvent) {
+      if (_dragging) onCancel();
+      resolve(GestureDisposition.rejected);
+    }
+    stopTrackingIfPointerNoLongerDown(event);
+  }
+
+  // Winning can happen with no movement at all, so the drag starts in handleEvent.
+  @override
+  void acceptGesture(int pointer) {}
+
+  @override
+  void rejectGesture(int pointer) => stopTrackingPointer(pointer);
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _down = null;
+    _dragging = false;
+  }
+
+  @override
+  String get debugDescription => 'piece drag';
 }
 
 class _SquaresPainter extends CustomPainter {

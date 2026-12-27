@@ -345,6 +345,87 @@ void main() {
     }
   });
 
+  testWidgets('drags either side to move or capture and drops off board to remove', (t) async {
+    await open(t);
+    Offset squareCenter(String square) {
+      final b = find.byType(ChessBoard);
+      final s = t.getSize(b).width / 8;
+      return t.getTopLeft(b) + Offset((square.codeUnitAt(0) - 97 + .5) * s, (8.5 - int.parse(square[1])) * s);
+    }
+
+    // Drag Black's queen from d8 onto White's queen on d1 while White is to move.
+    final g1 = await t.startGesture(squareCenter('d8'));
+    await g1.moveTo(squareCenter('d1'));
+    await g1.up();
+    await t.pump();
+    expect(field(t), 'rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBqKBNR w KQkq - 0 1');
+
+    // Drag White's king-side rook off the board to remove it and drop its castling right.
+    final boardRect = t.getRect(find.byType(ChessBoard));
+    final g2 = await t.startGesture(squareCenter('h1'));
+    await g2.moveTo(Offset(boardRect.right + 20, squareCenter('h1').dy));
+    await g2.up();
+    await t.pump();
+    expect(field(t), 'rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBqKBN1 w Qkq - 0 1');
+  });
+
+  // Real fingers move a few pixels per event, so a scroll view gets to compete for the gesture.
+  Future<void> swipe(WidgetTester t, Offset from, Offset delta) async {
+    final g = await t.startGesture(from);
+    final steps = (delta.distance / 5).ceil();
+    for (var i = 0; i < steps; i++) {
+      await g.moveBy(delta / steps.toDouble());
+    }
+    await g.up();
+    await t.pumpAndSettle();
+  }
+
+  Offset center(WidgetTester t, String square) {
+    final b = find.byType(ChessBoard);
+    final s = t.getSize(b).width / 8;
+    return t.getTopLeft(b) + Offset((square.codeUnitAt(0) - 97 + .5) * s, (8.5 - int.parse(square[1])) * s);
+  }
+
+  ScrollPosition scroll(WidgetTester t) =>
+      t.state<ScrollableState>(find.ancestor(of: find.byType(ChessBoard), matching: find.byType(Scrollable)).first).position;
+
+  for (final size in const [Size(390, 760), Size(360, 600)]) {
+    testWidgets('stepped drags beat the scroll view at $size', (t) async {
+      await open(t, size: size);
+      Future<void> drag(String from, String to) => swipe(t, center(t, from), center(t, to) - center(t, from));
+      await drag('e2', 'e4');
+      expect(field(t), 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1');
+      await drag('d7', 'd5');
+      await drag('b1', 'd4');
+      expect(field(t), 'rnbqkbnr/ppp1pppp/8/3p4/3NP3/8/PPPP1PPP/R1BQKBNR w KQkq - 0 1');
+      // Off the top, then a short drag into the narrow left margin.
+      final s = t.getSize(find.byType(ChessBoard)).width / 8;
+      await swipe(t, center(t, 'e8'), Offset(0, -s));
+      await swipe(t, center(t, 'a2'), const Offset(-32, 0));
+      expect(field(t), 'rnbq1bnr/ppp1pppp/8/3p4/3NP3/8/1PPP1PPP/R1BQKBNR w KQ - 0 1');
+      expect(scroll(t).pixels, 0);
+    });
+  }
+
+  testWidgets('taps still edit, and a drag from an empty square scrolls', (t) async {
+    final h = t.ensureSemantics();
+    await open(t, size: const Size(360, 600));
+    await pick(t, 'White queen');
+    await tapSquare(t, 'e4');
+    await swipe(t, center(t, 'e2'), const Offset(3, -4)); // a wobbly tap on a piece
+    expect(field(t), 'rnbqkbnr/pppppppp/8/8/4Q3/8/PPPPQPPP/RNBQKBNR w KQkq - 0 1');
+    await pick(t, 'Eraser');
+    await tapSquare(t, 'e4');
+    await tapSquare(t, 'e2');
+    const erased = 'rnbqkbnr/pppppppp/8/8/8/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1';
+    expect(field(t), erased);
+    expect(scroll(t).pixels, 0);
+    await swipe(t, center(t, 'e5'), const Offset(0, -100));
+    expect(scroll(t).pixels, greaterThan(0));
+    expect(field(t), erased);
+    h.dispose();
+  });
+
   testWidgets('home button opens the screen', (t) async {
     await open(t, home: const HomeScreen(), size: const Size(320, 1400));
     await t.tap(find.text('Analyze position'));

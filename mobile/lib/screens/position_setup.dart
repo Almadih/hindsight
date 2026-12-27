@@ -109,6 +109,18 @@ class _PositionSetupScreenState extends State<PositionSetupScreen> {
     );
   }
 
+  void _movePiece(String from, String to) {
+    if (from == to) return;
+    final src = Square.parse(from)!, dst = Square.parse(to)!;
+    final piece = _setup.board.pieceAt(src);
+    if (piece == null) return;
+    _edit(board: _setup.board.removePieceAt(src).setPieceAt(dst, piece));
+  }
+
+  void _removePiece(String from) {
+    _edit(board: _setup.board.removePieceAt(Square.parse(from)!));
+  }
+
   /// The one selected look: a light fill (3:1 or more on the tray and the page) and a dark outline.
   BoxDecoration _picked(bool on) => BoxDecoration(
         color: on ? kLight : null,
@@ -322,7 +334,15 @@ class _PositionSetupScreenState extends State<PositionSetupScreen> {
     ]);
   }
 
-  Widget _board(double size) => ChessBoard(fen: _setup.fen, size: size, flipped: _flipped, onTap: _tap);
+  Widget _board(double size) => ChessBoard(
+        fen: _setup.fen,
+        size: size,
+        flipped: _flipped,
+        onTap: _tap,
+        onMove: _movePiece,
+        onDropOffBoard: _removePiece,
+        freeDrag: true,
+      );
 
   @override
   Widget build(BuildContext context) {

@@ -190,4 +190,36 @@ void main() {
       h.dispose();
     }
   });
+
+  testWidgets('phase icons show only the percentage on tap; null stages have no tooltip', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final json = jsonDecode(File('test/fixtures/report.json').readAsStringSync()) as Map<String, dynamic>;
+    json['accuracy']['phases'] = {
+      'white': {'opening': 86.6, 'middlegame': 71.2},
+      'black': {'opening': 93.0},
+    };
+    final report = Report.fromJson(json);
+    await tester.pumpWidget(MaterialApp(
+      theme: appTheme(),
+      home: ReviewSummaryScreen(report: report, startFen: report.headers['FEN']!),
+    ));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Endgame'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Tooltip, skipOffstage: false).evaluate().where((e) => (e.widget as Tooltip).message!.endsWith('%')), hasLength(3));
+    expect(find.text('–'), findsNWidgets(3));
+    expect(find.ancestor(of: find.text('–'), matching: find.byType(Tooltip)), findsNothing);
+
+    expect(find.text('87%'), findsNothing);
+    // Tap the padding beside the 20px icon, not the icon itself.
+    await tester.tapAt(tester.getCenter(find.byTooltip('87%')) + const Offset(20, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('87%'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('87%'), findsNothing);
+  });
 }

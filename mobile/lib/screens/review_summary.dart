@@ -429,7 +429,37 @@ class _ReviewSummaryScreenState extends State<ReviewSummaryScreen> {
     Widget phaseRow(String label, Phase p) {
       Widget icon(Side s) {
         final a = widget.report.phaseAccuracy[s]?[p];
-        return a == null ? const Text('–', style: TextStyle(fontSize: 14, color: kMuted)) : BadgeIcon(phaseBadge(a), size: 20);
+        // Padding grows the touch target; the row drops its own, so its height is unchanged.
+        const hit = EdgeInsets.symmetric(horizontal: 16, vertical: 3.5);
+        if (a == null) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 3.5),
+            child: Text('–', style: TextStyle(fontSize: 14, color: kMuted)),
+          );
+        }
+        return Tooltip(
+          message: '${a.round()}%',
+          triggerMode: TooltipTriggerMode.tap,
+          preferBelow: false,
+          showDuration: const Duration(seconds: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: kInk,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: _cardBorder),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            fontFeatures: _tabular,
+            color: kEvalWhite,
+          ),
+          // Transparent fill so taps on the padding count, not only on the icon.
+          child: ColoredBox(
+            color: Colors.transparent,
+            child: Padding(padding: hit, child: BadgeIcon(phaseBadge(a), size: 20)),
+          ),
+        );
       }
 
       return _statRow(
@@ -442,6 +472,7 @@ class _ReviewSummaryScreenState extends State<ReviewSummaryScreen> {
         icon(Side.white),
         const SizedBox(),
         icon(Side.black),
+        pad: 0,
       );
     }
 

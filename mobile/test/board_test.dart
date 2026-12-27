@@ -70,4 +70,78 @@ void main() {
     await tester.pump();
     expect(moves(tester), {'f3', 'h3'});
   });
+
+  testWidgets('freeDrag allows dragging either side anywhere with no legal-move dots', (tester) async {
+    final moved = <(String, String)>[];
+    final dropped = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Center(
+        child: ChessBoard(
+          fen: start,
+          size: 320,
+          selected: 'g1',
+          freeDrag: true,
+          onTap: (_) {},
+          onMove: (from, to) => moved.add((from, to)),
+          onDropOffBoard: dropped.add,
+        ),
+      ),
+    ));
+    expect(moves(tester), isEmpty);
+    final board = tester.getTopLeft(find.byType(ChessBoard));
+    const s = 40.0;
+    Offset center(int file, int rank) => board + Offset((file + .5) * s, (7 - rank + .5) * s);
+
+    // Drag Black's rook from a8 to e4 while it is White's turn.
+    final g1 = await tester.startGesture(center(0, 7));
+    await g1.moveTo(center(4, 3));
+    await tester.pump();
+    expect(moves(tester), isEmpty);
+    await g1.up();
+    await tester.pump();
+    expect(moved, [('a8', 'e4')]);
+    expect(dropped, isEmpty);
+
+    // Drag White's knight from g1 to a7.
+    final g2 = await tester.startGesture(center(6, 0));
+    await g2.moveTo(center(0, 6));
+    await tester.pump();
+    expect(moves(tester), isEmpty);
+    await g2.up();
+    await tester.pump();
+    expect(moved, [('a8', 'e4'), ('g1', 'a7')]);
+    expect(dropped, isEmpty);
+
+    // Dragging an empty square does not fire onMove or onDropOffBoard.
+    final g3 = await tester.startGesture(center(3, 3));
+    await g3.moveTo(center(3, 5));
+    await g3.up();
+    await tester.pump();
+    expect(moved, hasLength(2));
+    expect(dropped, isEmpty);
+  });
+
+  testWidgets('freeDrag dropping off board calls onDropOffBoard instead of onMove', (tester) async {
+    final moved = <(String, String)>[];
+    final dropped = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Center(
+        child: ChessBoard(
+          fen: start,
+          size: 320,
+          freeDrag: true,
+          onMove: (from, to) => moved.add((from, to)),
+          onDropOffBoard: dropped.add,
+        ),
+      ),
+    ));
+    final board = tester.getTopLeft(find.byType(ChessBoard));
+    const s = 40.0;
+    final g = await tester.startGesture(board + const Offset(0.5 * s, 7.5 * s));
+    await g.moveTo(board + const Offset(-20, 7.5 * s));
+    await g.up();
+    await tester.pump();
+    expect(moved, isEmpty);
+    expect(dropped, ['a1']);
+  });
 }
