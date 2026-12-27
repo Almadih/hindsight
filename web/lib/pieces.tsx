@@ -2,6 +2,8 @@ import type { PieceRenderObject } from "react-chessboard";
 
 const CODES = ["wK", "wQ", "wR", "wB", "wN", "wP", "bK", "bQ", "bR", "bB", "bN", "bP"];
 
+export const pieceSrc = (p: string) => `/pieces/staunty/${p === p.toUpperCase() ? "w" : "b"}${p.toUpperCase()}.svg`;
+
 /** Staunty by sadsnake1 (CC BY-NC-SA 4.0, see public/pieces/staunty/LICENSE.md); credited in the site footer. */
 export const PIECES: PieceRenderObject = Object.fromEntries(
   CODES.map((code) => [

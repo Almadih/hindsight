@@ -6,7 +6,9 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { Board } from "@/components/Board";
 import { EvalBar } from "@/components/EvalBar";
 import { Icon } from "@/components/Icon";
+import { MiniBoard } from "@/components/MiniBoard";
 import { analyzePositions, QUALITY_DEPTH, readQuality, type AnalysisQuality, type PositionEval } from "@/lib/engine/pool";
+import { pieceSrc } from "@/lib/pieces";
 import {
   deletePosition,
   formatPositionDate,
@@ -53,7 +55,6 @@ const PRIMARY = "min-h-11 rounded-md bg-accent px-4 py-3 font-bold text-[#141311
 const FIELD = "w-full rounded-md border border-line bg-bg px-3 py-2 text-sm";
 
 const ROLES = { k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" } as const;
-const pieceSrc = (p: string) => `/pieces/staunty/${p === p.toUpperCase() ? "w" : "b"}${p.toUpperCase()}.svg`;
 const pieceName = (p: string) => `${p === p.toUpperCase() ? "White" : "Black"} ${ROLES[p.toLowerCase() as keyof typeof ROLES]}`;
 
 const setupFromFen = (f: string): Setup | null => {
@@ -234,6 +235,21 @@ function Analyzer({ urlFen }: { urlFen: string | null }) {
     else map.set(square, pick);
     show(editSetup(setup, { placement: placementOf(map) }));
   };
+  const moveSetup = (from: string, to: string): boolean => {
+    if (from === to) return false;
+    const map = pieceMap(setup.placement);
+    const piece = map.get(from);
+    if (!piece) return false;
+    map.delete(from);
+    map.set(to, piece);
+    show(editSetup(setup, { placement: placementOf(map) }));
+    return true;
+  };
+  const dropOffSetup = (from: string) => {
+    const map = pieceMap(setup.placement);
+    if (!map.delete(from)) return;
+    show(editSetup(setup, { placement: placementOf(map) }));
+  };
   const paste = async () => {
     try {
       const value = await navigator.clipboard.readText();
@@ -306,7 +322,16 @@ function Analyzer({ urlFen }: { urlFen: string | null }) {
         ) : (
           <>
             {tray(flipped ? "KQRBNP" : "kqrbnp")}
-            <Board id="position-board" fen={setupFen({ ...setup, castling: "", ep: "-" })} flipped={flipped} move={null} onSquareClick={tapSetup} />
+            <Board
+              id="position-board"
+              fen={setupFen({ ...setup, castling: "", ep: "-" })}
+              flipped={flipped}
+              move={null}
+              onSquareClick={tapSetup}
+              freeDrag
+              onMove={moveSetup}
+              onDropOffBoard={dropOffSetup}
+            />
             {tray(flipped ? "kqrbnp" : "KQRBNP")}
           </>
         )}
@@ -437,7 +462,7 @@ function Analyzer({ urlFen }: { urlFen: string | null }) {
           </>
         ) : (
           <>
-            <p className="text-sm text-muted">Pick a piece, then click squares to place it. Click the same piece again to remove it.</p>
+            <p className="text-sm text-muted">Pick a piece, then click squares to place it. Click the same piece again to remove it. You can also drag pieces to move them, or off the board to remove them.</p>
             <div className="grid grid-cols-2 gap-1">
               <button onClick={() => setPick(null)} aria-pressed={pick === null} className={`${BUTTON} aria-pressed:bg-fg aria-pressed:text-bg`}>
                 Eraser
@@ -596,11 +621,14 @@ function History({ items, onOpen }: { items: SavedPosition[]; onOpen: (entry: Sa
               onClick={() => {
                 onOpen(e);
               }}
-              className="min-w-0 flex-1 rounded-lg p-3 text-left hover:bg-raised"
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-3 text-left hover:bg-raised"
             >
-              <span className="block font-bold">{stateLabel(e.finalFen)}</span>
-              <span className="line-clamp-2 text-sm text-muted tabular-nums">{e.sans.length ? numberedMoves(e.fen, e.sans).join(" ") : e.fen}</span>
-              <span className="block text-xs text-muted">{formatPositionDate(e.time)}</span>
+              <MiniBoard fen={e.finalFen} flipped={e.fen.split(" ")[1] === "b"} className="size-20 shrink-0 sm:size-[88px]" />
+              <span className="block min-w-0 flex-1">
+                <span className="block font-bold">{stateLabel(e.finalFen)}</span>
+                <span className="line-clamp-2 text-sm text-muted tabular-nums">{e.sans.length ? numberedMoves(e.fen, e.sans).join(" ") : e.fen}</span>
+                <span className="block text-xs text-muted">{formatPositionDate(e.time)}</span>
+              </span>
             </button>
             <button
               onClick={() => {

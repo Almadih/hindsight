@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Chess, type Square } from "chess.js";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Chessboard, defaultArrowOptions } from "react-chessboard";
 import { PIECES } from "@/lib/pieces";
 import { BADGE } from "@/lib/review";
@@ -25,6 +26,10 @@ type Props = {
   move: Pick<ReviewMove, "ply" | "san" | "uci" | "badge" | "bestUci"> | null;
   /** Retry mode: return true to accept the dropped move. */
   onMove?: (from: string, to: string) => boolean;
+  /** Setup mode: drag any piece regardless of turn, with legal move dots off. */
+  freeDrag?: boolean;
+  /** Setup mode: called when a piece is dropped outside the board. */
+  onDropOffBoard?: (from: string) => void;
   /** Move effects; `prevFen` is the position before `move`. */
   fx?: { intensity: FxIntensity; prevFen: string };
   /** Unique per page when several boards are shown. */
@@ -44,8 +49,22 @@ type Props = {
 const LAST_MOVE = { boxShadow: "inset 0 0 0 3px rgb(20 19 17 / 0.4)", backgroundColor: "rgb(20 19 17 / 0.14)" };
 
 /** Board at one ply: the played move tinted by its badge, badge on the target square, best move as an arrow. */
-export function Board({ fen, flipped, move, onMove, fx, id = "review-board", hintUci, onSquareClick, selected, lastUci, dimmed }: Props) {
+export function Board({ fen, flipped, move, onMove, freeDrag, onDropOffBoard, fx, id = "review-board", hintUci, onSquareClick, selected, lastUci, dimmed }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<{ from: string; fen: string } | null>(null);
+  const dragFrom = drag && drag.fen === fen && onMove && !freeDrag ? drag.from : null;
+  const activeFrom = dragFrom ?? selected ?? null;
+  const legalMoves = useMemo(() => {
+    const dests = new Map<string, boolean>();
+    if (!onMove || freeDrag || !activeFrom) return dests;
+    try {
+      const moves = new Chess(fen).moves({ square: activeFrom as Square, verbose: true });
+      for (const m of moves) {
+        dests.set(m.to, Boolean(m.captured)); // not isCapture(): it excludes en passant
+      }
+    } catch {}
+    return dests;
+  }, [fen, onMove, freeDrag, activeFrom]);
   const from = move?.uci.slice(0, 2);
   const to = move?.uci.slice(2, 4);
   const tint = move && { backgroundColor: `color-mix(in srgb, ${BADGE[move.badge].color} 50%, transparent)` };
@@ -93,8 +112,29 @@ export function Board({ fen, flipped, move, onMove, fx, id = "review-board", hin
             position: fen,
             boardOrientation: flipped ? "black" : "white",
             allowDragging: Boolean(onMove),
-            canDragPiece: ({ piece }) => piece.pieceType[0] === fen.split(" ")[1],
-            onPieceDrop: ({ sourceSquare, targetSquare }) => Boolean(onMove && targetSquare && onMove(sourceSquare, targetSquare)),
+            // The default 1px turns a slightly shaky tap into a drag, swallowing onSquareClick.
+            dragActivationDistance: 8,
+            canDragPiece: ({ piece }) => (freeDrag ? true : piece.pieceType[0] === fen.split(" ")[1]),
+            onPieceDrag:
+              onMove && !freeDrag
+                ? ({ piece, square }) => {
+                    if (square && piece.pieceType[0] === fen.split(" ")[1]) {
+                      setDrag((prev) => (prev && prev.from === square && prev.fen === fen ? prev : { from: square, fen }));
+                    }
+                  }
+                : undefined,
+            onPieceDragCancel: () => setDrag(null),
+            onPieceDrop: ({ sourceSquare, targetSquare }) => {
+              setDrag(null);
+              if (!targetSquare) {
+                if (freeDrag && onDropOffBoard) {
+                  onDropOffBoard(sourceSquare);
+                  return true;
+                }
+                return false;
+              }
+              return Boolean(onMove && onMove(sourceSquare, targetSquare));
+            },
             onSquareClick: onSquareClick ? ({ square }) => onSquareClick(square) : undefined,
             animationDurationInMs: epic ? 260 : 180,
             lightSquareStyle: dimmed ? LIGHT_DIM : LIGHT,
@@ -119,7 +159,17 @@ export function Board({ fen, flipped, move, onMove, fx, id = "review-board", hin
                         : undefined
                 }
               >
-                {children}
+                {legalMoves.has(square) && (
+                  <svg viewBox="0 0 100 100" aria-hidden="true" className="pointer-events-none absolute inset-0 size-full">
+                    {legalMoves.get(square) ? (
+                      <circle cx="50" cy="50" r="42.75" fill="none" stroke="rgb(20 19 17 / 0.3)" strokeWidth="8.5" />
+                    ) : (
+                      <circle cx="50" cy="50" r="15" fill="rgb(20 19 17 / 0.3)" />
+                    )}
+                  </svg>
+                )}
+                {/* Above the legal-move mark. No z-index: it would trap the sliding piece under later squares. */}
+                <div className="relative size-full">{children}</div>
                 {move && square === to && (
                   <BadgeIcon
                     key={move.ply}

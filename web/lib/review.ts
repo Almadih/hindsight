@@ -24,6 +24,16 @@ export const BADGE: Record<Badge, { label: string; phrase: string; color: string
 /** Verdict colour lifted toward white so small text clears 4.5:1 on the dark surfaces; discs keep the true colour. */
 export const badgeText = (badge: Badge) => `color-mix(in srgb, ${BADGE[badge].color} 72%, white)`;
 
+/** Phase accuracy mapped onto a badge for the summary's phase rows, matching mobile/lib/review_logic.dart. */
+export function phaseBadge(acc: number): Badge {
+  if (acc >= 92) return "best";
+  if (acc >= 85) return "excellent";
+  if (acc >= 75) return "good";
+  if (acc >= 65) return "inaccuracy";
+  if (acc >= 50) return "mistake";
+  return "blunder";
+}
+
 const KEY_SCORE: Partial<Record<Badge, number>> = { brilliant: 40, great: 18 };
 const BAD = new Set<Badge>(["blunder", "miss", "mistake", "inaccuracy"]);
 
