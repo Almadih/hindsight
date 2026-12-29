@@ -71,10 +71,12 @@ Hindsight is open source under the GPLv3. It is an independent project, not affi
 **Release notes for 1.3.0** (1.3.0+17, max 500)
 
 ```text
-• Position analysis now follows your analysis quality setting.
+• Drag pieces to set up a position, or drag them off the board to remove them.
 • Copy or share the FEN of a position.
 • Search your position history by move, label or FEN.
-• Fixed push notification and update check reliability.
+• Tap an accuracy icon in the review summary to see the percentage for that stage.
+• Position analysis now follows your analysis quality setting.
+• More reliable push notifications and update checks.
 ```
 
 **Release notes for 1.2.0** (max 500)
